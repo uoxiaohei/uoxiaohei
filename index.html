@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>圣诞祝福 · 正在进入</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;display:flex;align-items:center;justify-content:center;
+    background:
+      radial-gradient(1200px 700px at 50% -10%, #1b2a52 0%, transparent 60%),
+      radial-gradient(900px 600px at 90% 110%, #10233a 0%, transparent 55%),
+      #070c18;
+    color:#eaf2ff;font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    overflow:hidden;
+  }
+  .snow{position:fixed;inset:0;pointer-events:none;z-index:1}
+  .snow i{
+    position:absolute;top:-10px;width:5px;height:5px;border-radius:50%;
+    background:#fff;opacity:.75;animation:fall linear infinite;
+  }
+  @keyframes fall{
+    0%{transform:translateY(-20px) translateX(0);opacity:0}
+    10%{opacity:.8}
+    100%{transform:translateY(105vh) translateX(30px);opacity:.15}
+  }
+  .card{
+    position:relative;z-index:2;width:min(400px,88vw);padding:44px 28px 34px;
+    text-align:center;border-radius:26px;
+    background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));
+    border:1px solid rgba(255,255,255,.13);
+    border-top-color:rgba(255,255,255,.3);
+    box-shadow:0 28px 70px -24px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.22);
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  }
+  .tree{font-size:52px;line-height:1;animation:bob 2.6s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  h1{
+    margin:18px 0 10px;font-size:1.5rem;font-weight:700;letter-spacing:.06em;
+    background:linear-gradient(115deg,#fff 10%,#ffe6a8 45%,#ff9db4 75%,#8fffd4 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .tip{font-size:.84rem;color:rgba(200,220,245,.72);letter-spacing:.08em;min-height:1.3em}
+  .spinner{
+    width:34px;height:34px;margin:26px auto 0;border-radius:50%;
+    border:2.5px solid rgba(255,255,255,.14);border-top-color:#ffd166;
+    animation:spin .9s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .manual{display:none;flex-direction:column;gap:10px;margin-top:24px}
+  .btn{
+    display:block;padding:14px 10px;border-radius:14px;text-decoration:none;
+    font-size:.9rem;font-weight:600;color:#fff;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+    transition:background .25s,transform .2s;
+  }
+  .btn:hover{background:rgba(255,255,255,.16)}
+  .btn:active{transform:scale(.97)}
+  .foot{margin-top:22px;font-size:.66rem;letter-spacing:.14em;color:rgba(150,180,220,.35)}
+</style>
+</head>
+<body>
+<div class="snow" id="snow"></div>
+
+<div class="card">
+  <div class="tree">🎄</div>
+  <h1>圣诞祝福</h1>
+  <p class="tip" id="tip">正在为你选择最快的线路…</p>
+  <div class="spinner" id="spinner"></div>
+
+  <div class="manual" id="manual">
+    <a class="btn" id="btn6" href="#">进入（IPv6 快线）</a>
+    <a class="btn" id="btn4" href="#">进入（通用线路）</a>
+  </div>
+
+  <div class="foot">Merry Christmas</div>
+</div>
+
+<script>
+/* ============================================================
+   线路配置：隧道地址变化时，只需要改下面这一行
+============================================================ */
+var IPV6_URL = 'http://uoxiaohei.dynv6.net:8787';
+var IPV4_URL = 'https://nirvana-kings-worldwide-earth.trycloudflare.com';
+
+/* ---------- 雪花 ---------- */
+(function(){
+  var box = document.getElementById('snow');
+  var n = 34;
+  for (var i = 0; i < n; i++) {
+    var s = document.createElement('i');
+    var size = (Math.random() * 3 + 2).toFixed(1);
+    s.style.left = (Math.random() * 100) + '%';
+    s.style.width = size + 'px';
+    s.style.height = size + 'px';
+    s.style.animationDuration = (Math.random() * 7 + 6).toFixed(1) + 's';
+    s.style.animationDelay = (-Math.random() * 10).toFixed(1) + 's';
+    s.style.opacity = (Math.random() * .5 + .3).toFixed(2);
+    box.appendChild(s);
+  }
+})();
+
+/* ---------- 探测 IPv6 ---------- */
+function detectIPv6(){
+  return new Promise(function(resolve){
+    var done = false;
+    var timer = setTimeout(function(){
+      if (!done) { done = true; resolve(false); }
+    }, 2500);
+
+    try {
+      fetch('https://api6.ipify.org?format=json', { cache: 'no-store' })
+        .then(function(r){
+          if (!done) { done = true; clearTimeout(timer); resolve(r.ok); }
+        })
+        .catch(function(){
+          if (!done) { done = true; clearTimeout(timer); resolve(false); }
+        });
+    } catch (e) {
+      if (!done) { done = true; clearTimeout(timer); resolve(false); }
+    }
+  });
+}
+
+/* ---------- 跳转 ---------- */
+detectIPv6().then(function(has6){
+  var target = has6 ? IPV6_URL : IPV4_URL;
+  document.getElementById('tip').textContent = has6
+    ? '检测到 IPv6，正在进入快线…'
+    : '正在进入…';
+  setTimeout(function(){ location.replace(target); }, 650);
+});
+
+/* ---------- 兜底：3 秒后仍在原页，给出手动入口 ---------- */
+setTimeout(function(){
+  document.getElementById('btn6').href = IPV6_URL;
+  document.getElementById('btn4').href = IPV4_URL;
+  document.getElementById('spinner').style.display = 'none';
+  document.getElementById('manual').style.display = 'flex';
+  document.getElementById('tip').textContent = '如果久久没有跳转，请手动选择：';
+}, 3000);
+</script>
+</body>
+</html>
