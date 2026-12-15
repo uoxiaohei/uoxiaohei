@@ -1,0 +1,289 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="./api-bundle.js"></script>
+<script src="./api-shim.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圣诞祝福 · 统计</title>
+<style>
+  :root{
+    --bg:#0b1020; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
+    --txt:#eaf2ff; --sub:#9fb0cc; --gold:#f6d38a; --red:#ff7a7a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; background:
+      radial-gradient(1200px 600px at 20% -10%, #1a2b52 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 10%, #123 0%, transparent 50%),
+      var(--bg);
+    color:var(--txt);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    padding:28px 18px 60px;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  h1{font-size:22px;margin:0;letter-spacing:1px}
+  h1 span{color:var(--gold)}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:110px;
+    backdrop-filter:blur(8px) saturate(150%);
+    -webkit-backdrop-filter:blur(8px) saturate(150%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 20px -12px rgba(0,0,0,.8);}
+  .stat{position:relative;overflow:hidden}
+  .stat::before{
+    content:"";position:absolute;left:8%;right:8%;top:0;height:45%;
+    border-radius:0 0 50% 50%;
+    background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 72%);
+    pointer-events:none;
+  }
+  .stat b{display:block;font-size:22px;color:var(--gold);position:relative;z-index:1}
+  .stat small{color:var(--sub);font-size:12px;position:relative;z-index:1}
+  section{margin-top:22px}
+  h2{font-size:15px;color:var(--sub);font-weight:600;margin:0 0 10px;letter-spacing:1px}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .item{position:relative;
+    background:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+    border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;
+    backdrop-filter:blur(10px) saturate(150%);
+    -webkit-backdrop-filter:blur(10px) saturate(150%);
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,.10),
+      inset 1.5px 1.5px 1px rgba(255,255,255,.20),
+      0 12px 28px -14px rgba(0,0,0,.85);}
+  .del{
+    flex:0 0 auto;align-self:flex-start;padding:5px 10px;border-radius:8px;
+    font-size:12px;font-family:inherit;cursor:pointer;
+    color:#ffb3b3;background:rgba(255,90,90,.1);border:1px solid rgba(255,90,90,.3);
+    transition:background .2s;
+  }
+  .del:hover{background:rgba(255,90,90,.2)}
+  .del:disabled{opacity:.45;cursor:default}
+  .idx{color:var(--gold);font-size:13px;min-width:26px;padding-top:2px}
+  .body{flex:1;min-width:0}
+  .text{font-size:15px;line-height:1.6;word-break:break-word}
+  .meta{margin-top:6px;font-size:12px;color:var(--sub);display:flex;gap:10px;flex-wrap:wrap}
+  .meta .ip{opacity:.7}
+  .empty{color:var(--sub);font-size:13px;padding:14px;border:1px dashed var(--line);border-radius:12px}
+  .hint{color:var(--sub);font-size:12px;margin-top:18px}
+  .err{color:var(--red);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎄 圣诞祝福 <span>统计</span></h1>
+    <div class="stats">
+      <div class="stat"><b id="wishCount">0</b><small>流星许愿</small></div>
+      <div class="stat"><b id="replyCount">0</b><small>回赠祝福</small></div>
+      <div class="stat"><b id="visitCount">0</b><small>独立访客</small></div>
+    </div>
+  </header>
+
+  <section id="treeSection">
+    <h2>🎄 口令圣诞树</h2>
+    <div class="list" id="treeList"></div>
+  </section>
+
+  <section>
+    <h2>✨ 许愿</h2>
+    <div class="list" id="wishList"></div>
+  </section>
+
+  <section>
+    <h2>💌 回赠</h2>
+    <div class="list" id="replyList"></div>
+  </section>
+
+  <section>
+    <h2>👀 来访用户（仅你可见）</h2>
+    <div class="list" id="visitList"></div>
+  </section>
+
+  <p class="hint" id="hint">每 5 秒自动刷新</p>
+</div>
+
+<script>
+(function(){
+  var wishList = document.getElementById('wishList');
+  var replyList = document.getElementById('replyList');
+  var visitList = document.getElementById('visitList');
+  var wishCount = document.getElementById('wishCount');
+  var replyCount = document.getElementById('replyCount');
+  var visitCount = document.getElementById('visitCount');
+  var hint = document.getElementById('hint');
+  var KEY = new URLSearchParams(location.search).get('key') || '';
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function render(list, target, type){
+    if (!list || !list.length){
+      target.innerHTML = '<div class="empty">还没有内容</div>';
+      return;
+    }
+    var items = list.slice().reverse();
+    target.innerHTML = items.map(function(it, i){
+      var meta = '<span>' + esc(it.time || '') + '</span>';
+      if (it.name) meta += '<span>来自 ' + esc(it.name) + '</span>';
+      if (it.ip) meta += '<span class="ip">' + esc(it.ip) + '</span>';
+      return '<div class="item"><div class="idx">' + (items.length - i) + '</div>' +
+             '<div class="body"><div class="text">' + esc(it.text) + '</div>' +
+             '<div class="meta">' + meta + '</div></div>' +
+             '<button class="del" data-type="' + type + '" data-id="' + esc(it.id || '') + '">删除</button>' +
+             '</div>';
+    }).join('');
+  }
+
+  function renderVisits(list, target){
+    if (!list || !list.length){
+      target.innerHTML = '<div class="empty">还没有访客</div>';
+      return;
+    }
+    var items = list.slice().reverse().slice(0, 100);
+    target.innerHTML = items.map(function(v){
+      var pageName = (v.page === 'wall') ? '祝福墙' : '首页';
+      return '<div class="item"><div class="idx">👤</div>' +
+        '<div class="body"><div class="text" style="font-size:13px">' + esc(v.ip || '') + '</div>' +
+        '<div class="meta"><span>' + esc(v.time || '') + '</span><span>' + esc(pageName) + '</span></div></div></div>';
+    }).join('');
+  }
+
+  function loadVisits(){
+    if (!KEY) {
+      visitList.innerHTML = '<div class="empty">缺少口令，无法查看访客</div>';
+      return;
+    }
+    fetch('/api/visits?key=' + encodeURIComponent(KEY), { cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (!d.ok) {
+          visitList.innerHTML = '<div class="empty">无权限</div>';
+          return;
+        }
+        var list = d.visits || [];
+        var uniq = {};
+        list.forEach(function(v){ if (v.ip) { uniq[v.ip] = 1; } });
+        visitCount.textContent = Object.keys(uniq).length;
+        renderVisits(list, visitList);
+      })
+      .catch(function(){
+        visitList.innerHTML = '<div class="empty">读取失败</div>';
+      });
+  }
+
+  function load(){
+    fetch('/api/records', { cache: 'no-store' })
+      .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(data){
+        var wishes = data.wishes || [];
+        var replies = data.replies || [];
+        wishCount.textContent = wishes.length;
+        replyCount.textContent = replies.length;
+        render(wishes, wishList, 'wish');
+        render(replies, replyList, 'reply');
+        hint.textContent = '每 5 秒自动刷新 · 最后更新 ' + new Date().toLocaleTimeString();
+      })
+      .catch(function(e){
+        hint.textContent = '读取失败：' + e.message;
+      });
+    loadVisits();
+  }
+
+  // 删除记录
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('.del') : null;
+    if (!btn) return;
+    if (!confirm('确定删除这条记录？删除后访客也看不到。')) return;
+    btn.disabled = true;
+    fetch('/api/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: btn.getAttribute('data-type'), id: btn.getAttribute('data-id'), key: KEY })
+    })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (d.ok) { load(); } else { btn.disabled = false; alert('删除失败'); }
+      })
+      .catch(function(){ btn.disabled = false; alert('删除失败'); });
+  });
+
+  load();
+  setInterval(load, 5000);
+})();
+  /* ============ 口令圣诞树管理 ============ */
+  var KEYV = new URLSearchParams(location.search).get('key') || '';
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch){
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+  }
+
+  async function loadTrees(){
+    var box = document.getElementById('treeList');
+    if (!box) return;
+    box.innerHTML = '<div class="empty">加载中…</div>';
+
+    var j = null;
+    try {
+      j = await fetch('/api/xmas/admin?key=' + encodeURIComponent(KEYV)).then(function(r){ return r.json(); });
+    } catch (e) {
+      box.innerHTML = '<div class="empty">' + (e && e.message ? e.message : e) + '</div>';
+      return;
+    }
+
+    if (!j || !j.ok) {
+      box.innerHTML = '<div class="empty">无法读取圣诞树数据</div>';
+      return;
+    }
+    if (!j.trees || !j.trees.length) {
+      box.innerHTML = '<div class="empty">还没有人创建圣诞树</div>';
+      return;
+    }
+
+    box.innerHTML = j.trees.map(function(t){
+      var list = (j.ornaments || []).filter(function(o){ return o.treeId === t.id; });
+      var inner = list.map(function(o){
+        return '<div class="item" style="display:block;margin-top:8px">' +
+          '<div><b>' + esc(o.anon ? '匿名' : o.name) + '</b>' +
+          '<span class="meta">' + esc(o.createdAt) + (o.unlockedAt ? ' · 已解锁' : ' · 未解锁') + '</span></div>' +
+          '<div class="msg">' + (o.unlockedAt ? '正文只在树上展示，后台不可见' : '未解锁 · 谁都看不到内容') + '</div>' +
+          '<div class="meta">' + (o.unlockedAt
+            ? '<button class="del" data-del="' + esc(o.id) + '" data-token="' + esc(t.token) + '">删除</button>'
+            : '<span class="meta">解锁后可删除</span>') + '</div>' +
+        '</div>';
+      }).join('');
+
+      return '<div class="item" style="display:block" data-token="' + esc(t.token) + '">' +
+        '<div><b>' + esc(t.treeName) + '</b>' +
+        '<span class="meta">树主 ' + esc(t.owner) + ' · 解锁 ' + esc(t.unlockAt) + ' · ' + list.length + ' 枚挂件</span></div>' +
+        '<div class="meta" style="margin-top:8px">' +
+          '<a href="/tree?t=' + esc(t.token) + '" target="_blank">打开这棵树</a>' +
+        '</div>' + inner +
+      '</div>';
+    }).join('');
+  }
+
+  document.addEventListener('click', async function(e){
+    var d = e.target.dataset || {};
+    if (d.del) {
+      if (!confirm('删除这条留言？')) return;
+      await fetch('/api/xmas/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: d.token, key: KEYV, id: d.del })
+      });
+      loadTrees();
+    }
+    if (d.unlock) {
+      return;
+    }
+  });
+
+  loadTrees();
+</script>
+</body>
+</html>
