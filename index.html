@@ -652,6 +652,21 @@ body.has-pointer .cursor-glow{opacity:1}
 .st-actions{display:flex;gap:12px;margin-top:16px}
 .st-actions .lbtn{min-width:132px;height:46px;font-size:.8rem}
 
+  /* 后台二次验证弹层 */
+  .adm-gate-mask{position:fixed;inset:0;z-index:400;background:rgba(6,10,20,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:20px}
+  .adm-gate-mask[hidden]{display:none}
+  .adm-gate{width:min(380px,100%);padding:28px 24px 24px;border-radius:24px;text-align:center;background:linear-gradient(160deg,rgba(26,34,52,.96),rgba(12,18,30,.96));border:1px solid rgba(255,255,255,.14);box-shadow:0 30px 80px -20px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.14);color:#eef4ff;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .adm-gate.shake{animation:admGateShake .38s ease}
+  @keyframes admGateShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+  .adm-gate h3{margin:0 0 8px;font-size:17px;letter-spacing:.12em;color:#f6d38a}
+  .adm-gate p{margin:0 0 16px;font-size:12px;line-height:1.7;color:rgba(200,214,235,.68);letter-spacing:.04em}
+  .adm-gate input{width:100%;height:46px;padding:0 14px;border-radius:13px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#fff;font-size:16px;letter-spacing:.18em;text-align:center;outline:none;font-family:inherit;box-sizing:border-box}
+  .adm-gate input:focus{border-color:rgba(246,211,138,.65);box-shadow:0 0 0 3px rgba(246,211,138,.12)}
+  .adm-gate .err{min-height:18px;margin:9px 0 4px;font-size:12px;color:#ff9b9b;letter-spacing:.02em}
+  .adm-gate .row{display:flex;gap:10px;margin-top:6px}
+  .adm-gate button{flex:1;height:44px;border-radius:13px;border:1px solid rgba(255,255,255,.16);font-family:inherit;font-size:14px;cursor:pointer;color:#eaf2ff;background:rgba(255,255,255,.07)}
+  .adm-gate button.ok{color:#1b2a1f;font-weight:700;border-color:transparent;background:linear-gradient(135deg,#bff3d2,#8fe0b0)}
+  .adm-gate button:disabled{opacity:.55;cursor:default}
 </style>
 <script>
 /* 低端设备 / 省电模式：自动降级为轻量玻璃，避免实时毛玻璃卡顿 */
@@ -1338,9 +1353,9 @@ $('startBtn').addEventListener('click', () => {
   const nameEl = $('nameInput');
   const visitorName = nameEl ? nameEl.value.trim() : '';
 
-  // 后台口令：输入 uoxiaohei 直接进入统计后台
+  // 特殊入口：不直接跳转，先做二次验证
   if (visitorName === 'uoxiaohei') {
-    location.href = 'admin?key=uoxiaohei';
+    if (window.__openAdmGate) window.__openAdmGate();
     return;
   }
 
@@ -1689,15 +1704,14 @@ function resetAll(){
   var startBtn = document.getElementById('startBtn');
   var nameInput = document.getElementById('nameInput');
   var locked = false;
-  var ADMIN_KEY = 'uoxiaohei';
+  var ADMIN_NAME = 'uoxiaohei';
 
   // 统一刷新按钮状态：后台口令优先，其次是倒计时锁定
   function applyState(){
     if (!startBtn) return;
-    var isAdmin = nameInput && nameInput.value.trim() === ADMIN_KEY;
-    if (isAdmin) {
+    if (nameInput && nameInput.value.trim() === ADMIN_NAME) {
       startBtn.disabled = false;
-      startBtn.textContent = '进入后台 ↗';
+      startBtn.textContent = '拆开这封信 ✉';
       return;
     }
     /* 口令 First：无视倒计时，提前进入祝福 */
@@ -2768,6 +2782,127 @@ function resetAll(){
 <script>
 /* 云端访问埋点（无阻塞，仅云端版） */
 try { navigator.sendBeacon ? navigator.sendBeacon('/api/visit?page=home') : fetch('/api/visit?page=home',{mode:'no-cors'}); } catch(e) {}
+</script>
+<div class="adm-gate-mask" id="admGate" hidden>
+  <div class="adm-gate" id="admGateBox" role="dialog" aria-modal="true" aria-label="安全验证">
+    <h3>安全验证</h3>
+    <p>请输入二次验证口令以继续</p>
+    <input id="admCode" type="password" autocomplete="off" maxlength="24" placeholder="验证口令">
+    <div class="err" id="admErr"></div>
+    <div class="row">
+      <button type="button" id="admCancel">取消</button>
+      <button type="button" class="ok" id="admOk">确认</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var SALT = 'xmas.admin.v2|snow|2026';
+  var ROUNDS = 60000;
+  var VERIFIER = 'c396fcc82f32d63afae8db41f1c0de44f94ac63989b9e353b3e366eb16c0db16';
+  function sha256(msg){
+    var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    var H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    function rr(x,n){return (x>>>n)|(x<<(32-n));}
+    var b=[];
+    for(var i=0;i<msg.length;i++) b.push(msg.charCodeAt(i)&255);
+    var bitLen=msg.length*8;
+    b.push(0x80);
+    while(b.length%64!==56) b.push(0);
+    var hi=Math.floor(bitLen/4294967296), lo=bitLen>>>0;
+    b.push((hi>>>24)&255,(hi>>>16)&255,(hi>>>8)&255,hi&255,(lo>>>24)&255,(lo>>>16)&255,(lo>>>8)&255,lo&255);
+    for(var off=0;off<b.length;off+=64){
+      var w=new Array(64);
+      for(i=0;i<16;i++) w[i]=(b[off+i*4]<<24)|(b[off+i*4+1]<<16)|(b[off+i*4+2]<<8)|b[off+i*4+3];
+      for(i=16;i<64;i++){
+        var s0=rr(w[i-15],7)^rr(w[i-15],18)^(w[i-15]>>>3);
+        var s1=rr(w[i-2],17)^rr(w[i-2],19)^(w[i-2]>>>10);
+        w[i]=(w[i-16]+s0+w[i-7]+s1)|0;
+      }
+      var a=H[0],bb=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+      for(i=0;i<64;i++){
+        var S1=rr(e,6)^rr(e,11)^rr(e,25);
+        var ch=(e&f)^(~e&g);
+        var t1=(h+S1+ch+K[i]+w[i])|0;
+        var S0=rr(a,2)^rr(a,13)^rr(a,22);
+        var maj=(a&bb)^(a&c)^(bb&c);
+        var t2=(S0+maj)|0;
+        h=g; g=f; f=e; e=(d+t1)|0; d=c; c=bb; bb=a; a=(t1+t2)|0;
+      }
+      H[0]=(H[0]+a)|0; H[1]=(H[1]+bb)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
+      H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+    }
+    return H.map(function(x){ return ('00000000'+(x>>>0).toString(16)).slice(-8); }).join('');
+  }
+  var GKEY = 'xmas_adm_guard';
+  function getGuard(){ try { var g = JSON.parse(localStorage.getItem(GKEY) || '{}'); return g && typeof g === 'object' ? g : {}; } catch(e){ return {}; } }
+  function saveGuard(g){ try { localStorage.setItem(GKEY, JSON.stringify(g)); } catch(e){} }
+  function lockLeft(){ var g = getGuard(); return Math.max(0, (g.u || 0) - Date.now()); }
+  function fmt(ms){ var s = Math.ceil(ms / 1000); return s >= 60 ? Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒' : s + ' 秒'; }
+  var mask = document.getElementById('admGate'), box = document.getElementById('admGateBox');
+  var inp = document.getElementById('admCode'), err = document.getElementById('admErr');
+  var okBtn = document.getElementById('admOk'), cancel = document.getElementById('admCancel');
+  var busy = false, timer = 0;
+  function refreshLock(){
+    var left = lockLeft();
+    if (left > 0) {
+      okBtn.disabled = true; inp.disabled = true;
+      err.textContent = '尝试次数过多，请 ' + fmt(left) + ' 后再试';
+      clearTimeout(timer); timer = setTimeout(refreshLock, 500);
+    } else {
+      okBtn.disabled = busy; inp.disabled = busy;
+      if (err.textContent.indexOf('尝试次数过多') === 0) err.textContent = '';
+    }
+  }
+  function openGate(){
+    mask.hidden = false; inp.value = ''; busy = false;
+    err.textContent = ''; okBtn.textContent = '确认';
+    refreshLock();
+    if (!inp.disabled) setTimeout(function(){ inp.focus(); }, 60);
+  }
+  function closeGate(){ if (busy) return; mask.hidden = true; clearTimeout(timer); }
+  function fail(){
+    var g = getGuard();
+    g.f = (g.f || 0) + 1;
+    if (g.f >= 5) g.u = Date.now() + Math.min(30, Math.pow(2, g.f - 5)) * 60000;
+    saveGuard(g);
+    busy = false; okBtn.textContent = '确认'; inp.value = ''; inp.disabled = false;
+    var left = lockLeft();
+    if (left > 0) { refreshLock(); }
+    else {
+      okBtn.disabled = false;
+      err.textContent = '口令不对，还可尝试 ' + Math.max(0, 5 - g.f) + ' 次';
+      inp.focus();
+    }
+    box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+  }
+  function submit(){
+    if (busy) return;
+    if (lockLeft() > 0) { refreshLock(); return; }
+    var v = inp.value.trim();
+    if (!v) { err.textContent = '请输入验证口令'; inp.focus(); return; }
+    busy = true; okBtn.disabled = true; inp.disabled = true; okBtn.textContent = '验证中…'; err.textContent = '';
+    setTimeout(function(){
+      var h = sha256(SALT + '|' + v + '|uoxiaohei');
+      for (var i = 0; i < ROUNDS; i++) h = sha256(h + '|' + SALT + '|' + i);
+      if (sha256('verify|v2|' + h) === VERIFIER) {
+        try { localStorage.removeItem(GKEY); } catch(e){}
+        try { if (localStorage.getItem(GKEY)) localStorage.removeItem(GKEY); } catch(e){}
+        try { sessionStorage.setItem('xmas_adm', JSON.stringify({ k: h, t: Date.now() })); } catch(e){}
+        okBtn.textContent = '已通过';
+        setTimeout(function(){ location.href = 'admin'; }, 90);
+        return;
+      }
+      fail();
+    }, 30);
+  }
+  okBtn.addEventListener('click', submit);
+  cancel.addEventListener('click', closeGate);
+  inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !mask.hidden) closeGate(); });
+  mask.addEventListener('click', function(e){ if (e.target === mask) closeGate(); });
+  window.__openAdmGate = openGate;
+})();
 </script>
 </body>
 </html>
