@@ -67,9 +67,24 @@
   .empty{color:var(--sub);font-size:13px;padding:14px;border:1px dashed var(--line);border-radius:12px}
   .hint{color:var(--sub);font-size:12px;margin-top:18px}
   .err{color:var(--red);font-size:13px}
+  /* 后台访问门禁 */
+  .adm-lock{display:none;min-height:72vh;align-items:center;justify-content:center;padding:0 16px}
+  body:not(.adm-ok) .adm-lock{display:flex}
+  body:not(.adm-ok) .wrap{display:none}
+  .adm-lock .box{max-width:400px;width:100%;padding:32px 26px;border-radius:22px;text-align:center;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 24px 60px -24px rgba(0,0,0,.9)}
+  .adm-lock h2{margin:0 0 12px;font-size:18px;color:var(--gold);letter-spacing:.08em}
+  .adm-lock p{margin:0 0 20px;font-size:13px;color:var(--sub);line-height:1.8}
+  .adm-lock a{display:inline-block;padding:10px 22px;border-radius:999px;text-decoration:none;color:#fff;font-size:13px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)}
 </style>
 </head>
 <body>
+<div class="adm-lock" id="admLock">
+  <div class="box">
+    <h2>🔒 后台已锁定</h2>
+    <p>本页面需要从首页入口完成验证后才能进入。</p>
+    <a href="./">← 返回首页</a>
+  </div>
+</div>
 <div class="wrap">
   <header>
     <h1>🎄 圣诞祝福 <span>统计</span></h1>
@@ -112,7 +127,20 @@
   var replyCount = document.getElementById('replyCount');
   var visitCount = document.getElementById('visitCount');
   var hint = document.getElementById('hint');
-  var KEY = new URLSearchParams(location.search).get('key') || '';
+  var KEY = (function(){
+    try {
+      var o = JSON.parse(sessionStorage.getItem('xmas_adm') || 'null');
+      if (!o || !o.k || !o.t) return '';
+      if (Date.now() - o.t > 30 * 60 * 1000) { sessionStorage.removeItem('xmas_adm'); return ''; }
+      return String(o.k);
+    } catch (e) { return ''; }
+  })();
+  if (!KEY) return;
+  window.__admKey = KEY;
+  document.body.classList.add('adm-ok');
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  function admLost(){ try { sessionStorage.removeItem('xmas_adm'); } catch(e){} location.reload(); }
+
 
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -161,6 +189,7 @@
       .then(function(r){ return r.json(); })
       .then(function(d){
         if (!d.ok) {
+          if (d.error === 'forbidden') { admLost(); return; }
           visitList.innerHTML = '<div class="empty">无权限</div>';
           return;
         }
@@ -206,7 +235,9 @@
     })
       .then(function(r){ return r.json(); })
       .then(function(d){
-        if (d.ok) { load(); } else { btn.disabled = false; alert('删除失败'); }
+        if (d.ok) { load(); }
+        else if (d.error === 'forbidden') { admLost(); }
+        else { btn.disabled = false; alert('删除失败'); }
       })
       .catch(function(){ btn.disabled = false; alert('删除失败'); });
   });
@@ -215,7 +246,7 @@
   setInterval(load, 5000);
 })();
   /* ============ 口令圣诞树管理 ============ */
-  var KEYV = new URLSearchParams(location.search).get('key') || '';
+  var KEYV = window.__admKey || '';
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch){
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
@@ -224,7 +255,7 @@
 
   async function loadTrees(){
     var box = document.getElementById('treeList');
-    if (!box) return;
+    if (!box || !KEYV) return;
     box.innerHTML = '<div class="empty">加载中…</div>';
 
     var j = null;
@@ -236,6 +267,7 @@
     }
 
     if (!j || !j.ok) {
+      if (j && j.error === 'forbidden') { admLost(); return; }
       box.innerHTML = '<div class="empty">无法读取圣诞树数据</div>';
       return;
     }
@@ -269,21 +301,22 @@
 
   document.addEventListener('click', async function(e){
     var d = e.target.dataset || {};
-    if (d.del) {
+    if (d.del && KEYV) {
       if (!confirm('删除这条留言？')) return;
-      await fetch('/api/xmas/delete', {
+      var r = await fetch('/api/xmas/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: d.token, key: KEYV, id: d.del })
-      });
-      loadTrees();
+      }).then(function(x){ return x.json(); }).catch(function(){ return {}; });
+      if (r && r.ok) loadTrees();
+      else if (r && r.error === 'forbidden') admLost();
     }
     if (d.unlock) {
       return;
     }
   });
 
-  loadTrees();
+  if (KEYV) loadTrees();
 </script>
 </body>
 </html>
