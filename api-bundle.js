@@ -90,7 +90,20 @@ async function updateWhere(_env, name, fn, patch) {
  * 由 api-shim.js 在浏览器里接管 /api/* 请求，数据存 Upstash（见 store.js）。
  */
 
-const ADMIN_KEY = 'uoxiaohei';
+// 后台不再保存明文口令：只保存二次口令派生的校验值，前端解锁后携带派生 key 调用接口
+const ADMIN_VERIFIER = 'c396fcc82f32d63afae8db41f1c0de44f94ac63989b9e353b3e366eb16c0db16';
+async function sha256Full(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function isAdminKey(k) {
+  if (!k) return false;
+  const got = await sha256Full('verify|v2|' + String(k));
+  if (got.length !== ADMIN_VERIFIER.length) return false;
+  let d = 0;
+  for (let i = 0; i < got.length; i++) d |= got.charCodeAt(i) ^ ADMIN_VERIFIER.charCodeAt(i);
+  return d === 0;
+}
 
 // ---------- 通用工具 ----------
 function json(obj, code = 200) {
@@ -184,13 +197,13 @@ async function handleApi(req, env, url) {
 
   // GET /api/visits?key= —— 后台
   if (method === 'GET' && path === '/api/visits') {
-    if (url.searchParams.get('key') !== ADMIN_KEY) return json({ ok: false, error: 'forbidden' }, 403);
+    if (!(await isAdminKey(url.searchParams.get('key')))) return json({ ok: false, error: 'forbidden' }, 403);
     return json({ ok: true, visits: await getCollection(env, 'visits') });
   }
 
   // GET /api/xmas/admin?key= —— 后台树总览
   if (method === 'GET' && path === '/api/xmas/admin') {
-    if (url.searchParams.get('key') !== ADMIN_KEY) return json({ ok: false, error: 'forbidden' }, 403);
+    if (!(await isAdminKey(url.searchParams.get('key')))) return json({ ok: false, error: 'forbidden' }, 403);
     const trees = await getCollection(env, 'trees');
     const ornaments = (await getCollection(env, 'ornaments')).map(o => ({
       id: o.id, treeId: o.treeId, type: o.type, name: o.name, anon: o.anon,
@@ -215,7 +228,7 @@ async function handleApi(req, env, url) {
   if (method === 'POST' && path === '/api/delete') {
     let obj = {};
     try { obj = await req.json(); } catch { }
-    if (String(obj.key || '') !== ADMIN_KEY) return json({ ok: false, error: 'forbidden' }, 403);
+    if (!(await isAdminKey(obj.key))) return json({ ok: false, error: 'forbidden' }, 403);
     const type = String(obj.type || '');
     const id = String(obj.id || '');
     if (!id || (type !== 'wish' && type !== 'reply')) return json({ ok: false, error: 'bad request' }, 400);
@@ -386,7 +399,7 @@ async function handleTree(req, env, act, obj) {
     const t = await getTree(env, obj.token);
     const pass = String(obj.pass || '');
     const oid = String(obj.id || '');
-    const adm = await isAdmin(t, pass) || String(obj.key || '') === ADMIN_KEY;
+    const adm = (await isAdmin(t, pass)) || (await isAdminKey(obj.key));
     if (!adm) return json({ ok: false, error: '管理口令不对' }, 403);
     if (!oid) return json({ ok: false, error: '缺少留言 id' }, 400);
     const all = await getCollection(env, 'ornaments');
@@ -401,7 +414,7 @@ async function handleTree(req, env, act, obj) {
   // update —— 改解锁时间/主题/规则/树名
   if (act === 'update') {
     const t = await getTree(env, obj.token);
-    if (!(await isAdmin(t, String(obj.pass || '')) || String(obj.key || '') === ADMIN_KEY)) return json({ ok: false, error: '管理口令不对' }, 403);
+    if (!((await isAdmin(t, String(obj.pass || ''))) || (await isAdminKey(obj.key)))) return json({ ok: false, error: '管理口令不对' }, 403);
     const patch = {};
     if (obj.unlockAt) patch.unlockAt = String(obj.unlockAt);
     if (obj.theme) patch.theme = obj.theme;
