@@ -924,7 +924,7 @@ html.lite #liteTree{animation:sway 9s ease-in-out infinite}
       // 把新 token 同步回会话与地址栏：刷新/切换画质后不会丢失这棵树
       token=tk;
       try { history.replaceState(null,'',location.pathname+'?t='+encodeURIComponent(tk)); } catch(e){}
-      var link=location.origin+'/tree?t='+tk;
+      var link=new URL('tree?t='+encodeURIComponent(tk),location.href).href;
       state.openPass=openPass;
       $('shareLink').value=link;
       $('sharePass').textContent='进入口令：'+openPass+'（管理口令'+(pass?'已单独设置':'同进入口令')+'）';
@@ -1062,7 +1062,7 @@ html.lite #liteTree{animation:sway 9s ease-in-out infinite}
   applyBg();
 
   $('btnShare').addEventListener('click', function(){
-    var link = location.origin + '/tree?t=' + token;
+    var link = new URL('tree?t='+encodeURIComponent(token),location.href).href;
     var msg = '来我的圣诞树挂一枚祝福：' + link + (state.openPass ? '\n进入口令：' + state.openPass : '');
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(msg).then(function(){ toast('链接和口令已复制'); },
