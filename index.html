@@ -705,7 +705,7 @@ body.has-pointer .cursor-glow{opacity:1}
     <input class="input-box name-input" id="nameInput" type="text" maxlength="12" placeholder="先写下你的名字…">
     <button class="lbtn" id="startBtn">拆开这封信 ✉</button>
     <p class="start-tip">双击任意位置 · 可以放烟花</p>
-    <a class="wall-link" href="/wall">看看大家的祝福 →</a>
+    <a class="wall-link" href="wall">看看大家的祝福 →</a>
   </div>
 </section>
 
@@ -1340,7 +1340,7 @@ $('startBtn').addEventListener('click', () => {
 
   // 后台口令：输入 uoxiaohei 直接进入统计后台
   if (visitorName === 'uoxiaohei') {
-    location.href = '/admin?key=uoxiaohei';
+    location.href = 'admin?key=uoxiaohei';
     return;
   }
 
@@ -2751,7 +2751,7 @@ function resetAll(){
 })();
 </script>
 <div id="treeFrameWrap" hidden style="position:fixed;inset:0;z-index:200;background:#070d18">
-  <iframe src="/tree" title="圣诞树" style="width:100%;height:100%;border:0;display:block"></iframe>
+  <iframe src="tree" title="圣诞树" style="width:100%;height:100%;border:0;display:block"></iframe>
   <button id="treeFrameClose" aria-label="关闭" style="position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top));width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#eaf6ff;font-size:15px;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)">✕</button>
 </div>
 <script>
