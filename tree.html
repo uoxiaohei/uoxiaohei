@@ -993,11 +993,9 @@ html.lite #liteTree{animation:sway 9s ease-in-out infinite}
       d.querySelector('.admin-meta').textContent=o.createdAt+(o.unlocked?' · 已解锁':' · 未解锁');
       d.querySelector('.admin-text').textContent=o.unlocked
         ? '已解锁 · 正文请到树上点开挂件查看'
-        : '未解锁 · 解锁前谁都看不到内容';
+        : '未解锁 · 正文仍在封存中（全站后台可查看）';
       var del=d.querySelector('[data-act="del"]');
-      if(!o.unlocked){ del.disabled=true; del.textContent='解锁后可删除'; }
       del.onclick=function(){
-        if(!o.unlocked) return;
         if(!confirm('确定删除这条祝福？')) return;
         api('delete',{pass:state.adminPass,id:o.id, token:token}).then(function(r){
           if(r.ok && r.j && r.j.ok){ toast('已删除'); reload(false); renderAdminSoon(); }
