@@ -201,14 +201,21 @@ async function handleApi(req, env, url) {
     return json({ ok: true, visits: await getCollection(env, 'visits') });
   }
 
-  // GET /api/xmas/admin?key= —— 后台树总览
+  // GET /api/xmas/admin?key= —— 后台树总览（后台可见全部留言正文，不受解锁时间限制）
   if (method === 'GET' && path === '/api/xmas/admin') {
     if (!(await isAdminKey(url.searchParams.get('key')))) return json({ ok: false, error: 'forbidden' }, 403);
     const trees = await getCollection(env, 'trees');
-    const ornaments = (await getCollection(env, 'ornaments')).map(o => ({
-      id: o.id, treeId: o.treeId, type: o.type, name: o.name, anon: o.anon,
-      x: o.x, y: o.y, createdAt: o.createdAt, unlockedAt: o.unlockedAt
-    }));
+    const tmap = {};
+    for (const t of trees) tmap[String(t.id)] = t;
+    const ornaments = (await getCollection(env, 'ornaments')).map(o => {
+      const t = tmap[String(o.treeId)] || {};
+      const unlocked = timeUp(t.unlockAt) || !!(o.unlockedAt && String(o.unlockedAt).length);
+      return {
+        id: o.id, treeId: o.treeId, type: o.type, name: o.name, anon: o.anon,
+        x: o.x, y: o.y, createdAt: o.createdAt, unlockedAt: o.unlockedAt,
+        text: String(o.text || ''), unlocked: unlocked, ip: o.ip || ''
+      };
+    });
     return json({ ok: true, trees, ornaments });
   }
 
@@ -394,7 +401,7 @@ async function handleTree(req, env, act, obj) {
   // unlock —— 拒绝提前解锁
   if (act === 'unlock') return json({ ok: false, error: '不能提前解锁，等解锁时间到再一起打开' }, 403);
 
-  // delete —— 删挂件（需管理权限，解锁后）
+  // delete —— 删挂件（树主管理员或全站后台均可随时删除，不受解锁时间限制）
   if (act === 'delete') {
     const t = await getTree(env, obj.token);
     const pass = String(obj.pass || '');
@@ -402,11 +409,7 @@ async function handleTree(req, env, act, obj) {
     const adm = (await isAdmin(t, pass)) || (await isAdminKey(obj.key));
     if (!adm) return json({ ok: false, error: '管理口令不对' }, 403);
     if (!oid) return json({ ok: false, error: '缺少留言 id' }, 400);
-    const all = await getCollection(env, 'ornaments');
-    const target = all.find(o => String(o.treeId) === String(t ? t.id : '') && String(o.id) === oid);
-    const up = t ? timeUp(t.unlockAt) : false;
-    const canDelete = up || (target && target.unlockedAt);
-    if (!canDelete) return json({ ok: false, error: '解锁后才能删除这条祝福' }, 403);
+    if (!t) return json({ ok: false, error: '这棵树不存在' }, 404);
     await deleteWhere(env, 'ornaments', o => String(o.treeId) === String(t.id) && String(o.id) === oid);
     return json({ ok: true });
   }
