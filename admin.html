@@ -172,8 +172,9 @@
       return;
     }
     var items = list.slice().reverse().slice(0, 100);
+    var names = { wall: '祝福墙', tree: '圣诞树', home: '首页' };
     target.innerHTML = items.map(function(v){
-      var pageName = (v.page === 'wall') ? '祝福墙' : '首页';
+      var pageName = names[v.page] || '首页';
       return '<div class="item"><div class="idx">👤</div>' +
         '<div class="body"><div class="text" style="font-size:13px">' + esc(v.ip || '') + '</div>' +
         '<div class="meta"><span>' + esc(v.time || '') + '</span><span>' + esc(pageName) + '</span></div></div></div>';
@@ -279,13 +280,16 @@
     box.innerHTML = j.trees.map(function(t){
       var list = (j.ornaments || []).filter(function(o){ return o.treeId === t.id; });
       var inner = list.map(function(o){
+        var status = o.unlocked ? '已解锁' : '未解锁 · 后台可见';
         return '<div class="item" style="display:block;margin-top:8px">' +
-          '<div><b>' + esc(o.anon ? '匿名' : o.name) + '</b>' +
-          '<span class="meta">' + esc(o.createdAt) + (o.unlockedAt ? ' · 已解锁' : ' · 未解锁') + '</span></div>' +
-          '<div class="msg">' + (o.unlockedAt ? '正文只在树上展示，后台不可见' : '未解锁 · 谁都看不到内容') + '</div>' +
-          '<div class="meta">' + (o.unlockedAt
-            ? '<button class="del" data-del="' + esc(o.id) + '" data-token="' + esc(t.token) + '">删除</button>'
-            : '<span class="meta">解锁后可删除</span>') + '</div>' +
+          '<div><b>' + esc(o.anon ? '匿名' : (o.name || '—')) + '</b>' +
+          '<span class="meta"> ' + esc(o.createdAt || '') + ' · ' + status + '</span></div>' +
+          '<div class="text" style="font-size:14px;margin-top:5px;white-space:pre-wrap;line-height:1.7">' +
+            esc(o.text || '（这条留言没有写正文）') + '</div>' +
+          '<div class="meta" style="margin-top:6px">' +
+            (o.ip ? '<span class="ip">' + esc(o.ip) + '</span>' : '') +
+            '<button class="del" data-del="' + esc(o.id) + '" data-token="' + esc(t.token) + '">删除</button>' +
+          '</div>' +
         '</div>';
       }).join('');
 
