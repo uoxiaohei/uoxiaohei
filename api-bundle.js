@@ -2,7 +2,7 @@
 (function(){
 /**
  * GitHub Pages 版数据层：浏览器直连 Upstash Redis REST。
- * 不需要实名认证、不需要服务器、不需要 EdgeOne KV。
+ * 2026 元旦改版：数据键统一使用 ny:* 命名空间；旧的圣诞数据（xmas:*）原样保留，不删除、不混用。
  *
  * 注意：这里必须在 fetch 被 api-shim.js 改写之前保存原生 fetch，避免递归。
  */
@@ -12,12 +12,29 @@ const REST_URL = 'https://native-yeti-111311.upstash.io';
 const REST_TOKEN = 'gQAAAAAAAbLPAAIgcDEyNzRkZjRmYzhkMTg0MjczYjdiMTg3NmFmMDI5YjRiMw';
 
 const KEYS = {
-  records: 'xmas:records',
-  visits: 'xmas:visits',
-  treesV1: 'xmas:trees_v1',
-  trees_v1: 'xmas:trees_v1',
-  trees: 'xmas:trees',
-  ornaments: 'xmas:ornaments'
+  users: 'ny:users',          // 注册用户
+  codes: 'ny:codes',          // 邮箱验证码（只存哈希）
+  sessions: 'ny:sessions',    // 登录会话（只存 token 哈希）
+  fireworks: 'ny:fireworks',  // 跨年烟花（名字 + 封存的跨年愿望）
+  charges: 'ny:charges',      // 为烟花充能的祝福（跨年后才公开正文）
+  letters: 'ny:letters',      // 时光信箱：给明年的自己
+  visits: 'ny:visits'         // 访问记录
+};
+
+/**
+ * 发信配置（发验证码的邮箱）。
+ * 拿到邮箱后只需改这里，无需改其它代码：
+ *  - provider: 'dev'     开发模式：不发邮件，验证码直接返回页面并自动填入（当前默认）
+ *  - provider: 'emailjs' 推荐：在 https://www.emailjs.com 绑定邮箱后填 publicKey / serviceId / templateId，
+ *                        模板里用变量 {{to_email}}（收件人）、{{code}}（验证码）、{{purpose}}（注册/登录）、{{minutes}}（有效分钟）
+ *  - provider: 'brevo'   在 https://www.brevo.com 验证发件邮箱后填 apiKey / senderEmail
+ *  - provider: 'webhook' 自建邮件中转：POST { to, code, purpose, minutes } 到该地址
+ */
+const MAIL = {
+  provider: 'dev',
+  emailjs: { publicKey: '', serviceId: '', templateId: '' },
+  brevo: { apiKey: '', senderEmail: '', senderName: 'uoxiaohei 跨年小站' },
+  webhook: ''
 };
 
 async function cmd(...args) {
@@ -53,45 +70,60 @@ function parseArray(raw) {
   return [];
 }
 
-async function getCollection(_env, name) {
-  return parseArray(await cmd('GET', KEYS[name]));
+function keyOf(name) {
+  return KEYS[name] || name;
 }
-async function setCollection(_env, name, arr) {
-  return cmd('SET', KEYS[name], JSON.stringify(Array.isArray(arr) ? arr : []));
+
+async function readCol(name) {
+  return parseArray(await cmd('GET', keyOf(name)));
 }
-async function appendRow(_env, name, row) {
-  const key = KEYS[name];
-  const arr = parseArray(await cmd('GET', key));
+async function writeCol(name, arr) {
+  return cmd('SET', keyOf(name), JSON.stringify(Array.isArray(arr) ? arr : []));
+}
+async function appendCol(name, row) {
+  const arr = await readCol(name);
   arr.push(row);
-  await cmd('SET', key, JSON.stringify(arr));
+  await writeCol(name, arr);
   return row;
 }
-async function deleteWhere(_env, name, fn) {
-  const key = KEYS[name];
-  const arr = parseArray(await cmd('GET', key));
+async function removeFromCol(name, fn) {
+  const arr = await readCol(name);
   const kept = arr.filter(r => !fn(r));
   const removed = arr.length - kept.length;
-  if (removed > 0) await cmd('SET', key, JSON.stringify(kept));
+  if (removed > 0) await writeCol(name, kept);
   return removed;
 }
-async function updateWhere(_env, name, fn, patch) {
-  const key = KEYS[name];
-  const arr = parseArray(await cmd('GET', key));
+async function updateInCol(name, fn, patch) {
+  const arr = await readCol(name);
   let hit = false;
   for (let i = 0; i < arr.length; i++) {
-    if (fn(arr[i])) { arr[i] = { ...arr[i], ...patch }; hit = true; break; }
+    if (fn(arr[i])) { arr[i] = { ...arr[i], ...patch }; hit = true; }
   }
-  if (hit) await cmd('SET', key, JSON.stringify(arr));
+  if (hit) await writeCol(name, arr);
   return hit;
 }
 
 /**
- * ChristmasServer GitHub Pages 版 API 核心。
+ * 跨年小站 GitHub Pages 版 API 核心（2026 元旦改版）。
  * 由 api-shim.js 在浏览器里接管 /api/* 请求，数据存 Upstash（见 store.js）。
+ *
+ * 包含：邮箱验证码注册/登录、跨年烟花（写名字点亮 + 为别人的烟花充能写祝福，跨年后公开）、
+ * 时光信箱（给明年的自己写信）、访问记录、站长后台。
  */
 
-// 后台不再保存明文口令：只保存二次口令派生的校验值，前端解锁后携带派生 key 调用接口
+// 站长后台：不保存明文口令，只保存二次口令派生的校验值（与旧版一致，入口仍是口令 uoxiaohei + 二次验证）
 const ADMIN_VERIFIER = 'c396fcc82f32d63afae8db41f1c0de44f94ac63989b9e353b3e366eb16c0db16';
+
+// ---------- 通用工具 ----------
+function json(obj, code = 200) {
+  return new Response(JSON.stringify(obj), {
+    status: code,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
+}
+function text(s, code = 200) {
+  return new Response(s, { status: code, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
 async function sha256Full(s) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)));
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -104,20 +136,12 @@ async function isAdminKey(k) {
   for (let i = 0; i < got.length; i++) d |= got.charCodeAt(i) ^ ADMIN_VERIFIER.charCodeAt(i);
   return d === 0;
 }
-
-// ---------- 通用工具 ----------
-function json(obj, code = 200) {
-  return new Response(JSON.stringify(obj), {
-    status: code,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
-  });
-}
-function text(s, code = 200) {
-  return new Response(s, { status: code, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+function bjNowStr(ms) {
+  const d = new Date((ms == null ? Date.now() : ms) + 8 * 3600 * 1000);
+  return d.toISOString().replace('T', ' ').slice(0, 19);
 }
 function nowStr() {
-  const d = new Date(Date.now() + 8 * 3600 * 1000);
-  return d.toISOString().replace('T', ' ').slice(0, 19);
+  return bjNowStr(Date.now());
 }
 function rid(n = 12) {
   const hex = '0123456789abcdef';
@@ -126,315 +150,632 @@ function rid(n = 12) {
   for (const b of bytes) s += hex[b & 15];
   return s;
 }
-async function sha(s) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+function randInt(n) {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] % n;
 }
-function clientIp(_req) {
-  // 浏览器没有真实 IP，用 localStorage 生成稳定的匿名访客标识，仅用于 10 分钟去重。
+/** 把 'YYYY-MM-DDTHH:mm' / 'YYYY-MM-DD HH:mm:ss' 按北京时间解析为毫秒时间戳 */
+function parseBeijingMs(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(s == null ? '' : s).trim());
+  if (!m) return NaN;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) - 8 * 3600 * 1000;
+}
+function timeUp(s) {
+  const t = parseBeijingMs(s);
+  return !isNaN(t) && Date.now() >= t;
+}
+function normEmail(v) {
+  return String(v == null ? '' : v).trim().toLowerCase();
+}
+function emailOk(email) {
+  return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email) && email.length <= 80;
+}
+function clientId() {
+  // 浏览器没有真实 IP：用 localStorage 生成稳定的匿名访客标识，仅用于访问去重与展示
   try {
-    let ip = localStorage.getItem('xmas_guest_id');
-    if (!ip) {
-      ip = 'web-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-      localStorage.setItem('xmas_guest_id', ip);
+    let id = localStorage.getItem('ny_guest_id');
+    if (!id) {
+      id = 'web-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      localStorage.setItem('ny_guest_id', id);
     }
-    return ip;
+    return id;
   } catch { return 'web-anon'; }
 }
-function timeUp(unlockAt) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(unlockAt || '');
-  if (!m) return false;
-  const local = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], 0);
-  const beijingNow = Date.now() + 8 * 3600 * 1000;
-  return beijingNow >= local;
+
+// ---------- 邮箱验证码 ----------
+const CODE_TTL = 10 * 60 * 1000;      // 验证码 10 分钟有效
+const CODE_RESEND = 60 * 1000;        // 60 秒内不能重发
+const CODE_HOUR_MAX = 6;              // 每个邮箱每小时最多 6 次
+const CODE_TRY_MAX = 5;               // 每个验证码最多试 5 次
+const CODE_SALT = 'ny.mail.code|2027';
+
+function genCode() {
+  return String(100000 + randInt(900000));
 }
-function getTreeOpenHash(t) {
-  return (t.openHash && String(t.openHash).length) ? t.openHash : t.adminHash;
+async function hashCode(purpose, email, code) {
+  return sha256Full('ny-code|' + CODE_SALT + '|' + purpose + '|' + email + '|' + String(code).trim());
 }
-function parseRules(t) {
-  try { return typeof t.rules === 'string' ? (JSON.parse(t.rules || '{}') || {}) : (t.rules || {}); } catch { return {}; }
+
+async function sendMailCode(email, code, purpose) {
+  const provider = (MAIL && MAIL.provider) || 'dev';
+  if (provider === 'dev') return { dev: true };
+  const isReg = purpose === 'register';
+  const minutes = Math.round(CODE_TTL / 60000);
+  const subject = '【跨年小站】' + (isReg ? '注册' : '登录') + '验证码 ' + code;
+
+  if (provider === 'emailjs') {
+    const cfg = MAIL.emailjs || {};
+    if (!cfg.publicKey || !cfg.serviceId || !cfg.templateId) throw new Error('发信邮箱未配置完整（EmailJS）');
+    const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_id: cfg.serviceId,
+        template_id: cfg.templateId,
+        user_id: cfg.publicKey,
+        template_params: {
+          to_email: email,
+          code,
+          purpose: isReg ? '注册' : '登录',
+          minutes,
+          app_name: 'uoxiaohei 跨年小站',
+          subject
+        }
+      })
+    });
+    if (!res.ok) throw new Error('邮件发送失败（EmailJS ' + res.status + '）');
+    return { dev: false };
+  }
+
+  if (provider === 'brevo') {
+    const cfg = MAIL.brevo || {};
+    if (!cfg.apiKey || !cfg.senderEmail) throw new Error('发信邮箱未配置完整（Brevo）');
+    const html = '<div style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;padding:8px 4px;color:#1c2434">' +
+      '<p style="margin:0 0 14px;font-size:14px;color:#5b667a">你正在 uoxiaohei 跨年小站进行' + (isReg ? '注册' : '登录') + '，验证码是：</p>' +
+      '<p style="margin:0 0 14px;font-size:30px;font-weight:700;letter-spacing:8px;color:#0f2e26">' + code + '</p>' +
+      '<p style="margin:0;font-size:12px;color:#8792a6">' + minutes + ' 分钟内有效。如果这不是你本人操作，忽略这封邮件即可。</p></div>';
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'api-key': cfg.apiKey },
+      body: JSON.stringify({
+        sender: { email: cfg.senderEmail, name: cfg.senderName || 'uoxiaohei 跨年小站' },
+        to: [{ email }],
+        subject,
+        htmlContent: html
+      })
+    });
+    if (!res.ok) throw new Error('邮件发送失败（Brevo ' + res.status + '）');
+    return { dev: false };
+  }
+
+  if (provider === 'webhook') {
+    if (!MAIL.webhook) throw new Error('邮件中转地址未配置');
+    const res = await fetch(MAIL.webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: email, code, purpose, minutes, subject })
+    });
+    if (!res.ok) throw new Error('邮件中转失败（' + res.status + '）');
+    return { dev: false };
+  }
+  throw new Error('未知的发信方式：' + provider);
 }
-function parseTheme(t) {
-  try { return typeof t.theme === 'string' ? (JSON.parse(t.theme || '{}') || {}) : (t.theme || {}); } catch { return {}; }
+
+// ---------- 会话 ----------
+const SESSION_TTL = 30 * 24 * 3600 * 1000; // 30 天
+
+function pubUser(u) {
+  if (!u) return null;
+  return { id: u.id, email: u.email, nickname: u.nickname, createdAt: u.createdAt };
+}
+async function issueSession(userId) {
+  const token = rid(48);
+  const tokenHash = await sha256Full('ny-session|' + token);
+  const now = Date.now();
+  const list = (await readCol('sessions')).filter(s => s && s.exp > now);
+  list.push({ tokenHash, userId, exp: now + SESSION_TTL, createdAt: nowStr() });
+  await writeCol('sessions', list);
+  return token;
+}
+async function currentUser(token) {
+  if (!token) return null;
+  const tokenHash = await sha256Full('ny-session|' + String(token));
+  const list = await readCol('sessions');
+  const s = list.find(x => x && x.tokenHash === tokenHash && Number(x.exp) > Date.now());
+  if (!s) return null;
+  const users = await readCol('users');
+  return users.find(u => String(u.id) === String(s.userId)) || null;
+}
+async function revokeSession(token) {
+  if (!token) return 0;
+  const tokenHash = await sha256Full('ny-session|' + String(token));
+  return removeFromCol('sessions', s => s && s.tokenHash === tokenHash);
 }
 
 // ---------- 访问埋点 ----------
-async function recordVisit(env, req, page) {
+async function recordVisit(req, page) {
   try {
-    const ip = clientIp(req);
-    if (!ip) return;
+    const id = clientId();
+    if (!id) return;
     const cut = Date.now() - 10 * 60 * 1000;
-    const visits = await getCollection(env, 'visits');
-    for (let i = visits.length - 1; i >= 0 && i >= visits.length - 20; i--) {
-      const ts = Date.parse(String(visits[i].time || '').replace(' ', 'T') + '+08:00');
-      if (!isNaN(ts) && ts > cut && visits[i].ip === ip) return; // 10 分钟内同 IP 不重复记
+    const visits = await readCol('visits');
+    for (let i = visits.length - 1; i >= 0 && i >= visits.length - 25; i--) {
+      const ts = parseBeijingMs(visits[i].time);
+      if (!isNaN(ts) && ts > cut && visits[i].ip === id) return;
     }
-    let ua = req.headers.get('User-Agent') || '';
+    let ua = (req && req.headers && req.headers.get('User-Agent')) || '';
     if (ua.length > 120) ua = ua.slice(0, 120);
-    await appendRow(env, 'visits', { time: nowStr(), ip, ua, page });
+    await appendCol('visits', { id: rid(), time: nowStr(), ip: id, ua, page: String(page || 'home').slice(0, 24) });
   } catch { /* 埋点失败不影响主流程 */ }
+}
+
+const COLOR_COUNT = 7;
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function maskLetter(l) {
+  const opened = timeUp(l.openAt);
+  return {
+    id: l.id, text: opened ? String(l.text || '') : '',
+    openAt: l.openAt, createdAt: l.createdAt, opened
+  };
+}
+
+// ---------- 跨年烟花（无需登录，写名字即可） ----------
+// 规则：点亮一朵烟花 = 名字 + 一句跨年愿望（封存）；别人可以为它充能 = 名字 + 一句祝福（同样封存）。
+// 2027-01-01 00:00（北京时间）之后 unlocked=true，公开接口才返回愿望正文与全部祝福。
+const NEW_YEAR_MS = Date.UTC(2027, 0, 1) - 8 * 3600 * 1000;
+const NAME_MAX = 12, WISH_MAX = 60, CHARGE_MAX = 80;
+const FW_PER_GUEST = 8, CHARGE_PER_GUEST_FW = 3, CHARGE_PER_FW_MAX = 80, FW_TOTAL_MAX = 400;
+const POST_GAP_MS = 3000;
+
+function unlockedNow() { return Date.now() >= NEW_YEAR_MS; }
+function msOf(s) { const t = parseBeijingMs(s); return isNaN(t) ? 0 : t; }
+function cleanLine(v) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function cleanText(v) {
+  return String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+}
+function nameOk(n) { return n.length >= 1 && n.length <= NAME_MAX; }
+function wishOf(f) { return String(f && f.wish != null ? f.wish : (f && f.text != null ? f.text : '')); }
+
+/** 公开给前端的烟花结构：未跨年时不含愿望正文与祝福正文 */
+function pubFirework(f, charges, unlocked) {
+  const mine = charges.filter(c => String(c.fireworkId) === String(f.id));
+  const base = {
+    id: f.id,
+    name: String(f.name || '匿名').slice(0, NAME_MAX),
+    color: Number(f.color) || 0,
+    x: Number(f.x) || 50,
+    y: Number(f.y) || 30,
+    createdAt: f.createdAt || '',
+    chargeCount: mine.length,
+    sealed: !unlocked,
+    mine: !!f.guestId && f.guestId === clientId()
+  };
+  if (unlocked) {
+    base.wish = wishOf(f);
+    base.charges = mine
+      .slice().sort((a, b) => msOf(a.createdAt) - msOf(b.createdAt))
+      .map(c => ({ id: c.id, name: String(c.name || '匿名'), text: String(c.text || ''), createdAt: c.createdAt }));
+  } else {
+    // 跨年前只露出充能者的名字，祝福正文封存
+    base.chargers = mine.slice(-5).map(c => String(c.name || '匿名'));
+  }
+  return base;
+}
+function tooFast(rows) {
+  const now = Date.now();
+  for (let i = rows.length - 1; i >= 0 && i >= rows.length - 30; i--) {
+    const ts = msOf(rows[i].createdAt);
+    if (ts && now - ts < POST_GAP_MS) return true;
+  }
+  return false;
 }
 
 // ---------- API 分发 ----------
 async function handleApi(req, env, url) {
   const path = url.pathname;
   const method = req.method;
+  try {
+    return await route(req, url, path, method);
+  } catch (e) {
+    return json({ ok: false, error: '服务暂时不可用：' + (e && e.message ? e.message : String(e)) }, 500);
+  }
+}
 
-  // GET /api/visit?page= —— 访问埋点（前端注入调用，无阻塞）
+async function route(req, url, path, method) {
+  // ---- 访问埋点 ----
   if ((method === 'GET' || method === 'POST') && path === '/api/visit') {
-    await recordVisit(env, req, url.searchParams.get('page') || 'home');
+    await recordVisit(req, url.searchParams.get('page') || 'home');
     return new Response(null, { status: 204 });
   }
 
-  // GET /api/records —— 公开，祝福墙用
-  if (method === 'GET' && path === '/api/records') {
-    const all = await getCollection(env, 'records');
+  // ---- 首页统计 ----
+  if (method === 'GET' && path === '/api/stats') {
+    const [users, fireworks, charges, letters] = await Promise.all([
+      readCol('users'), readCol('fireworks'), readCol('charges'), readCol('letters')
+    ]);
     return json({
-      wishes: all.filter(r => r.type === 'wish').map(({ id, time, type, name, text }) => ({ id, time, type, name, text })),
-      replies: all.filter(r => r.type === 'reply').map(({ id, time, type, name, text }) => ({ id, time, type, name, text }))
+      ok: true,
+      users: users.length,
+      fireworks: fireworks.length,
+      charges: charges.length,
+      letters: letters.length,
+      unlocked: unlockedNow(),
+      newYearAt: NEW_YEAR_MS
     });
   }
 
-  // GET /api/visits?key= —— 后台
-  if (method === 'GET' && path === '/api/visits') {
-    if (!(await isAdminKey(url.searchParams.get('key')))) return json({ ok: false, error: 'forbidden' }, 403);
-    return json({ ok: true, visits: await getCollection(env, 'visits') });
-  }
-
-  // GET /api/xmas/admin?key= —— 后台树总览（后台可见全部留言正文，不受解锁时间限制）
-  if (method === 'GET' && path === '/api/xmas/admin') {
-    if (!(await isAdminKey(url.searchParams.get('key')))) return json({ ok: false, error: 'forbidden' }, 403);
-    const trees = await getCollection(env, 'trees');
-    const tmap = {};
-    for (const t of trees) tmap[String(t.id)] = t;
-    const ornaments = (await getCollection(env, 'ornaments')).map(o => {
-      const t = tmap[String(o.treeId)] || {};
-      const unlocked = timeUp(t.unlockAt) || !!(o.unlockedAt && String(o.unlockedAt).length);
-      return {
-        id: o.id, treeId: o.treeId, type: o.type, name: o.name, anon: o.anon,
-        x: o.x, y: o.y, createdAt: o.createdAt, unlockedAt: o.unlockedAt,
-        text: String(o.text || ''), unlocked: unlocked, ip: o.ip || ''
-      };
-    });
-    return json({ ok: true, trees, ornaments });
-  }
-
-  // POST /api/wish | /api/reply
-  if (method === 'POST' && (path === '/api/wish' || path === '/api/reply')) {
+  // ---- 发送邮箱验证码 ----
+  if (method === 'POST' && path === '/api/auth/send-code') {
     let obj = {};
     try { obj = await req.json(); } catch { }
-    const textVal = String(obj.text || '').trim();
-    const name = String(obj.name || '').trim();
-    if (!textVal) return json({ ok: false, error: 'empty text' }, 400);
-    const type = path === '/api/wish' ? 'wish' : 'reply';
-    await appendRow(env, 'records', { id: rid(), time: nowStr(), type, name, text: textVal, ip: clientIp(req) });
+    const email = normEmail(obj.email);
+    const purpose = obj.purpose === 'register' ? 'register' : 'login';
+    if (!emailOk(email)) return json({ ok: false, error: '邮箱格式不对，请检查一下' }, 400);
+
+    const users = await readCol('users');
+    const exists = users.some(u => u.email === email);
+    if (purpose === 'register' && exists) return json({ ok: false, error: '该邮箱已注册，直接登录即可' }, 409);
+    if (purpose === 'login' && !exists) return json({ ok: false, error: '该邮箱还没有注册，请先注册' }, 404);
+
+    const now = Date.now();
+    const allCodes = await readCol('codes');
+    const fresh = allCodes.filter(c => c && c.sentAt > now - 24 * 3600 * 1000);
+    const same = fresh.filter(c => c.email === email).sort((a, b) => b.sentAt - a.sentAt);
+    if (same.length && now - same[0].sentAt < CODE_RESEND) {
+      const wait = Math.ceil((CODE_RESEND - (now - same[0].sentAt)) / 1000);
+      return json({ ok: false, error: '发送太频繁，请 ' + wait + ' 秒后再试' }, 429);
+    }
+    const hourCount = same.filter(c => c.sentAt > now - 3600 * 1000).length;
+    if (hourCount >= CODE_HOUR_MAX) return json({ ok: false, error: '这个邮箱今天获取验证码的次数太多了，请一小时后再试' }, 429);
+
+    const code = genCode();
+    const codeHash = await hashCode(purpose, email, code);
+    let sent;
+    try {
+      sent = await sendMailCode(email, code, purpose);
+    } catch (e) {
+      return json({ ok: false, error: (e && e.message) || '验证码发送失败，请稍后再试' }, 502);
+    }
+    fresh.push({ email, purpose, codeHash, exp: now + CODE_TTL, sentAt: now, tries: 0 });
+    await writeCol('codes', fresh);
+
+    const out = { ok: true, dev: !!sent.dev, expiresIn: Math.round(CODE_TTL / 1000), resendIn: Math.round(CODE_RESEND / 1000) };
+    if (sent.dev) {
+      out.devCode = code;
+      out.notice = '当前为开发模式：还没有配置发信邮箱，验证码直接显示在这里';
+    }
+    return json(out);
+  }
+
+  // ---- 注册 ----
+  if (method === 'POST' && path === '/api/auth/register') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const email = normEmail(obj.email);
+    const code = String(obj.code == null ? '' : obj.code).trim();
+    let nickname = String(obj.nickname == null ? '' : obj.nickname).trim();
+    if (!emailOk(email)) return json({ ok: false, error: '邮箱格式不对，请检查一下' }, 400);
+    if (!/^\d{6}$/.test(code)) return json({ ok: false, error: '请输入 6 位数字验证码' }, 400);
+    const users = await readCol('users');
+    if (users.some(u => u.email === email)) return json({ ok: false, error: '该邮箱已注册，直接登录即可' }, 409);
+
+    const check = await verifyCode(email, 'register', code);
+    if (!check.ok) return json({ ok: false, error: check.error }, check.status);
+
+    if (!nickname) nickname = email.split('@')[0].slice(0, 12);
+    if (nickname.length > 16) return json({ ok: false, error: '昵称最多 16 个字' }, 400);
+
+    const user = { id: rid(16), email, nickname, createdAt: nowStr(), lastLoginAt: nowStr() };
+    users.push(user);
+    await writeCol('users', users);
+    await removeFromCol('codes', c => c && c.email === email);
+    const token = await issueSession(user.id);
+    return json({ ok: true, token, user: pubUser(user) });
+  }
+
+  // ---- 登录（邮箱验证码） ----
+  if (method === 'POST' && path === '/api/auth/login') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const email = normEmail(obj.email);
+    const code = String(obj.code == null ? '' : obj.code).trim();
+    if (!emailOk(email)) return json({ ok: false, error: '邮箱格式不对，请检查一下' }, 400);
+    if (!/^\d{6}$/.test(code)) return json({ ok: false, error: '请输入 6 位数字验证码' }, 400);
+    const users = await readCol('users');
+    const user = users.find(u => u.email === email);
+    if (!user) return json({ ok: false, error: '该邮箱还没有注册，请先注册' }, 404);
+
+    const check = await verifyCode(email, 'login', code);
+    if (!check.ok) return json({ ok: false, error: check.error }, check.status);
+
+    user.lastLoginAt = nowStr();
+    await writeCol('users', users);
+    await removeFromCol('codes', c => c && c.email === email);
+    const token = await issueSession(user.id);
+    return json({ ok: true, token, user: pubUser(user) });
+  }
+
+  // ---- 退出 ----
+  if (method === 'POST' && path === '/api/auth/logout') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    await revokeSession(obj.token);
     return json({ ok: true });
   }
 
-  // POST /api/delete —— 破坏性操作，需 key
-  if (method === 'POST' && path === '/api/delete') {
+  // ---- 当前用户 ----
+  if (method === 'GET' && path === '/api/auth/me') {
+    const user = await currentUser(url.searchParams.get('token'));
+    if (!user) return json({ ok: false, error: '登录已过期，请重新登录' }, 401);
+    return json({ ok: true, user: pubUser(user) });
+  }
+
+  // ---- 修改昵称 ----
+  if (method === 'POST' && path === '/api/auth/profile') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const user = await currentUser(obj.token);
+    if (!user) return json({ ok: false, error: '请先登录' }, 401);
+    const nickname = String(obj.nickname == null ? '' : obj.nickname).trim();
+    if (!nickname || nickname.length > 16) return json({ ok: false, error: '昵称要 1-16 个字' }, 400);
+    await updateInCol('users', u => u.id === user.id, { nickname });
+    user.nickname = nickname;
+    return json({ ok: true, user: pubUser(user) });
+  }
+
+  // ---- 跨年烟花：公开列表（跨年前不含正文） ----
+  if (method === 'GET' && path === '/api/fireworks') {
+    const [list, charges] = await Promise.all([readCol('fireworks'), readCol('charges')]);
+    const unlocked = unlockedNow();
+    return json({
+      ok: true,
+      unlocked,
+      newYearAt: NEW_YEAR_MS,
+      charges: charges.length,
+      fireworks: list.map(f => pubFirework(f, charges, unlocked))
+    });
+  }
+
+  // ---- 跨年烟花：点亮一朵（不登录，写名字即可） ----
+  if (method === 'POST' && path === '/api/fireworks') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const name = cleanLine(obj.name);
+    const wish = cleanText(obj.wish != null ? obj.wish : obj.text);
+    if (!nameOk(name)) return json({ ok: false, error: '写上你的名字吧（1-' + NAME_MAX + ' 个字）' }, 400);
+    if (!wish) return json({ ok: false, error: '写一句跨年愿望，封进烟花里吧' }, 400);
+    if (wish.length > WISH_MAX) return json({ ok: false, error: '愿望最多 ' + WISH_MAX + ' 个字' }, 400);
+
+    const guest = clientId();
+    const list = await readCol('fireworks');
+    if (list.length >= FW_TOTAL_MAX) return json({ ok: false, error: '今夜的烟花已经很多了，先为别人的烟花充能吧' }, 429);
+    const mine = list.filter(w => w.guestId === guest);
+    if (mine.length >= FW_PER_GUEST) return json({ ok: false, error: '你已经点亮了 ' + FW_PER_GUEST + ' 朵烟花，留一点夜空给别人吧' }, 429);
+    if (tooFast(mine)) return json({ ok: false, error: '慢一点，让上一朵烟花先落稳' }, 429);
+
+    const row = {
+      id: rid(),
+      name,
+      wish,
+      color: randInt(COLOR_COUNT),
+      x: Math.round(14 + Math.random() * 72),
+      y: Math.round(12 + Math.random() * 36),
+      createdAt: nowStr(),
+      guestId: guest
+    };
+    list.push(row);
+    await writeCol('fireworks', list);
+    return json({ ok: true, unlocked: unlockedNow(), firework: pubFirework(row, [], unlockedNow()) });
+  }
+
+  // ---- 跨年烟花：充能（写祝福，不登录） ----
+  if (method === 'POST' && path === '/api/fireworks/charge') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const fid = String(obj.id || obj.fireworkId || '');
+    const name = cleanLine(obj.name);
+    const msg = cleanText(obj.text);
+    if (!fid) return json({ ok: false, error: '缺少要充能的烟花 id' }, 400);
+    if (!nameOk(name)) return json({ ok: false, error: '写上你的名字吧（1-' + NAME_MAX + ' 个字）' }, 400);
+    if (!msg) return json({ ok: false, error: '写一句祝福，为这朵烟花充能' }, 400);
+    if (msg.length > CHARGE_MAX) return json({ ok: false, error: '祝福最多 ' + CHARGE_MAX + ' 个字' }, 400);
+
+    const guest = clientId();
+    const [list, charges] = await Promise.all([readCol('fireworks'), readCol('charges')]);
+    const target = list.find(w => String(w.id) === fid);
+    if (!target) return json({ ok: false, error: '这朵烟花已经不在夜空里了' }, 404);
+    const ofFw = charges.filter(c => String(c.fireworkId) === fid);
+    if (ofFw.length >= CHARGE_PER_FW_MAX) return json({ ok: false, error: '这朵烟花已经充满能量啦，去为别的烟花充能吧' }, 429);
+    if (ofFw.filter(c => c.guestId === guest).length >= CHARGE_PER_GUEST_FW) {
+      return json({ ok: false, error: '你已经为它充能 ' + CHARGE_PER_GUEST_FW + ' 次啦，把机会留给别人吧' }, 429);
+    }
+    if (tooFast(charges.filter(c => c.guestId === guest).concat(list.filter(w => w.guestId === guest)))) {
+      return json({ ok: false, error: '慢一点，让祝福先飞过去' }, 429);
+    }
+
+    const row = { id: rid(), fireworkId: fid, name, text: msg, createdAt: nowStr(), guestId: guest };
+    charges.push(row);
+    await writeCol('charges', charges);
+    const unlocked = unlockedNow();
+    return json({
+      ok: true,
+      unlocked,
+      chargeCount: ofFw.length + 1,
+      charge: unlocked ? { id: row.id, name: row.name, text: row.text, createdAt: row.createdAt } : null
+    });
+  }
+
+  // ---- 跨年烟花：收起（自己点亮的或站长） ----
+  if (method === 'POST' && path === '/api/fireworks/delete') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const id = String(obj.id || '');
+    if (!id) return json({ ok: false, error: '缺少 id' }, 400);
+    const adm = await isAdminKey(obj.key);
+    const list = await readCol('fireworks');
+    const hit = list.find(w => String(w.id) === id);
+    if (!hit) return json({ ok: false, error: '这朵烟花已经不见了' }, 404);
+    if (!adm && !(hit.guestId && hit.guestId === clientId())) return json({ ok: false, error: '只能收起自己点亮的烟花' }, 403);
+    await writeCol('fireworks', list.filter(w => String(w.id) !== id));
+    await removeFromCol('charges', c => String(c.fireworkId) === id);
+    return json({ ok: true });
+  }
+
+  // ---- 时光信箱：我的信 ----
+  if (method === 'GET' && path === '/api/letters') {
+    const user = await currentUser(url.searchParams.get('token'));
+    if (!user) return json({ ok: false, error: '登录后查看你的时光信箱' }, 401);
+    const all = await readCol('letters');
+    const mine = all.filter(l => String(l.userId) === String(user.id))
+      .sort((a, b) => (parseBeijingMs(b.createdAt) || 0) - (parseBeijingMs(a.createdAt) || 0))
+      .map(maskLetter);
+    return json({ ok: true, letters: mine, now: nowStr() });
+  }
+
+  // ---- 时光信箱：写一封 ----
+  if (method === 'POST' && path === '/api/letters') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const user = await currentUser(obj.token);
+    if (!user) return json({ ok: false, error: '请先登录再写信' }, 401);
+    const textVal = String(obj.text == null ? '' : obj.text).trim();
+    const openAt = String(obj.openAt || '').trim();
+    if (!textVal) return json({ ok: false, error: '还没写内容呢' }, 400);
+    if (textVal.length > 500) return json({ ok: false, error: '一封信最多 500 个字' }, 400);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(openAt) || isNaN(parseBeijingMs(openAt))) {
+      return json({ ok: false, error: '开启时间格式不对' }, 400);
+    }
+    const openMs = parseBeijingMs(openAt);
+    const y = Number(openAt.slice(0, 4));
+    if (y < 2020 || y > 2100) return json({ ok: false, error: '开启年份要在 2020-2100 之间' }, 400);
+    const all = await readCol('letters');
+    const mine = all.filter(l => String(l.userId) === String(user.id));
+    if (mine.length >= 30) return json({ ok: false, error: '你的信箱已经存了 30 封信了' }, 429);
+    const row = {
+      id: rid(), userId: user.id, email: user.email, nickname: user.nickname,
+      text: textVal, openAt, createdAt: nowStr()
+    };
+    all.push(row);
+    await writeCol('letters', all);
+    return json({ ok: true, letter: maskLetter(row), opensAtMs: openMs });
+  }
+
+  // ---- 时光信箱：删除自己的信（或站长） ----
+  if (method === 'POST' && path === '/api/letters/delete') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const id = String(obj.id || '');
+    if (!id) return json({ ok: false, error: '缺少 id' }, 400);
+    const adm = await isAdminKey(obj.key);
+    const user = adm ? null : await currentUser(obj.token);
+    if (!adm && !user) return json({ ok: false, error: '请先登录' }, 401);
+    const all = await readCol('letters');
+    const hit = all.find(l => String(l.id) === id);
+    if (!hit) return json({ ok: false, error: '这封信已经不见了' }, 404);
+    if (!adm && String(hit.userId) !== String(user.id)) return json({ ok: false, error: '只能删除自己的信' }, 403);
+    await writeCol('letters', all.filter(l => String(l.id) !== id));
+    return json({ ok: true });
+  }
+
+  // ---- 站长后台：总览 ----
+  if (method === 'GET' && path === '/api/admin/overview') {
+    if (!(await isAdminKey(url.searchParams.get('key')))) return json({ ok: false, error: 'forbidden' }, 403);
+    const [users, fireworks, charges, letters, visits] = await Promise.all([
+      readCol('users'), readCol('fireworks'), readCol('charges'), readCol('letters'), readCol('visits')
+    ]);
+    const umap = {};
+    for (const u of users) umap[String(u.id)] = u;
+    const unlocked = unlockedNow();
+    return json({
+      ok: true,
+      unlocked,
+      newYearAt: NEW_YEAR_MS,
+      mailProvider: (MAIL && MAIL.provider) || 'dev',
+      stats: {
+        users: users.length,
+        fireworks: fireworks.length,
+        charges: charges.length,
+        letters: letters.length,
+        sealedLetters: letters.filter(l => !timeUp(l.openAt)).length,
+        visits: visits.length,
+        uniqueVisitors: new Set(visits.map(v => v.ip).filter(Boolean)).size
+      },
+      users: users.map(u => ({ id: u.id, email: u.email, nickname: u.nickname, createdAt: u.createdAt, lastLoginAt: u.lastLoginAt || '' })),
+      fireworks: fireworks.map(f => ({
+        id: f.id, name: f.name, wish: wishOf(f),
+        color: Number(f.color) || 0, x: Number(f.x) || 50, y: Number(f.y) || 30,
+        createdAt: f.createdAt,
+        charges: charges.filter(c => String(c.fireworkId) === String(f.id))
+          .sort((a, b) => msOf(a.createdAt) - msOf(b.createdAt))
+          .map(c => ({ id: c.id, name: c.name, text: c.text, createdAt: c.createdAt }))
+      })),
+      letters: letters.map(l => ({
+        id: l.id, text: l.text, openAt: l.openAt, createdAt: l.createdAt,
+        userId: l.userId, email: umap[String(l.userId)] ? umap[String(l.userId)].email : (l.email || ''),
+        nickname: l.nickname || (umap[String(l.userId)] ? umap[String(l.userId)].nickname : ''),
+        opened: timeUp(l.openAt)
+      })),
+      visits: visits.slice(-300)
+    });
+  }
+
+  // ---- 站长后台：删除任意内容 ----
+  if (method === 'POST' && path === '/api/admin/delete') {
     let obj = {};
     try { obj = await req.json(); } catch { }
     if (!(await isAdminKey(obj.key))) return json({ ok: false, error: 'forbidden' }, 403);
-    const type = String(obj.type || '');
+    const kind = String(obj.kind || '');
     const id = String(obj.id || '');
-    if (!id || (type !== 'wish' && type !== 'reply')) return json({ ok: false, error: 'bad request' }, 400);
-    const n = await deleteWhere(env, 'records', r => String(r.id) === id && r.type === type);
-    return json({ ok: n > 0 });
+    if (!id) return json({ ok: false, error: '缺少 id' }, 400);
+    let removed = 0;
+    if (kind === 'firework') {
+      removed = await removeFromCol('fireworks', w => String(w.id) === id);
+      await removeFromCol('charges', c => String(c.fireworkId) === id);
+    }
+    else if (kind === 'charge') removed = await removeFromCol('charges', c => String(c.id) === id);
+    else if (kind === 'letter') removed = await removeFromCol('letters', l => String(l.id) === id);
+    else if (kind === 'visit') removed = await removeFromCol('visits', v => String(v.id) === id);
+    else if (kind === 'user') {
+      removed = await removeFromCol('users', u => String(u.id) === id);
+      await removeFromCol('sessions', s => String(s.userId) === id);
+    } else return json({ ok: false, error: '未知类型' }, 400);
+    return json({ ok: removed > 0, removed });
   }
 
-  // POST /api/tree —— 老版树 1.0（create / enter）
-  if (method === 'POST' && path === '/api/tree') {
-    let obj = {};
-    try { obj = await req.json(); } catch { }
-    const action = String(obj.action || '');
-    const name = String(obj.name || '').trim();
-    const pass = String(obj.pass || '');
-    const treeName = String(obj.treeName || '').trim();
-    if (!name || name.length > 12) return json({ ok: false, error: '名字要 1-12 个字' }, 400);
-    if (pass.length < 4 || pass.length > 24) return json({ ok: false, error: '口令要 4-24 位' }, 400);
-    const hash = await sha(pass);
-    const list = await getCollection(env, 'treesV1');
-    if (action === 'create') {
-      if (!treeName) return json({ ok: false, error: '给这棵树起个名字吧' }, 400);
-      if (list.some(t => t.passHash === hash)) return json({ ok: false, error: '这个口令已经有人用了，换一个吧' }, 409);
-      const id = rid();
-      await appendRow(env, 'treesV1', { id, name, treeName, passHash: hash, time: nowStr() });
-      return json({ ok: true, tree: { id, name, treeName } });
-    }
-    if (action === 'enter') {
-      const hit = list.find(t => t.passHash === hash);
-      if (!hit) return json({ ok: false, error: '没有找到这个口令对应的树' }, 404);
-      return json({ ok: true, tree: { id: hit.id, name: hit.name, treeName: hit.treeName }, guest: name });
-    }
-    return json({ ok: false, error: '未知操作' }, 400);
-  }
-
-  // POST /api/xmas/* —— 口令圣诞树 2.0
-  if (method === 'POST' && path.startsWith('/api/xmas/')) {
-    const actionMap = {
-      '/api/xmas/create': 'create', '/api/xmas/tree': 'tree', '/api/xmas/add': 'add',
-      '/api/xmas/unlock': 'unlock', '/api/xmas/delete': 'delete', '/api/xmas/update': 'update',
-      '/api/xmas/login': 'login', '/api/xmas/find': 'find'
-    };
-    let obj = {};
-    try { obj = await req.json(); } catch { }
-    const act = actionMap[path] || String(obj.action || '');
-    return await handleTree(req, env, act, obj);
+  // ---- 兼容旧后台的访客接口 ----
+  if (method === 'GET' && path === '/api/visits') {
+    if (!(await isAdminKey(url.searchParams.get('key')))) return json({ ok: false, error: 'forbidden' }, 403);
+    return json({ ok: true, visits: await readCol('visits') });
   }
 
   if (path === '/favicon.ico') return new Response(null, { status: 204 });
   return text('not found', 404);
 }
 
-// ---------- 口令圣诞树 2.0 逻辑 ----------
-async function getTree(env, token) {
-  if (!token) return null;
-  const list = await getCollection(env, 'trees');
-  return list.find(t => String(t.token) === String(token)) || null;
-}
-async function isAdmin(t, pass) {
-  if (!t || !pass) return false;
-  return (await sha(String(pass))) === t.adminHash;
-}
-async function isOpen(t, pass) {
-  if (!t || !pass) return false;
-  return (await sha(String(pass))) === getTreeOpenHash(t);
-}
-
-async function handleTree(req, env, act, obj) {
-  const trees = await getCollection(env, 'trees');
-
-  // create
-  if (act === 'create') {
-    const owner = String(obj.owner || '').trim();
-    const tname = String(obj.treeName || '').trim();
-    const openPass = String(obj.openPass || '');
-    let pass = String(obj.adminPass || '');
-    if (!pass) pass = openPass;
-    let unlockAt = String(obj.unlockAt || '') || '2026-12-25T00:00';
-    if (!owner || owner.length > 12) return json({ ok: false, error: '树主名字要 1-12 个字' }, 400);
-    if (!tname || tname.length > 16) return json({ ok: false, error: '树名要 1-16 个字' }, 400);
-    if (openPass.length < 4 || openPass.length > 24) return json({ ok: false, error: '进入口令要 4-24 位' }, 400);
-    if (pass.length < 4 || pass.length > 24) return json({ ok: false, error: '管理口令要 4-24 位' }, 400);
-    const openHash = await sha(openPass);
-    if (trees.some(t => t.openHash === openHash || t.adminHash === openHash)) return json({ ok: false, error: '这个口令已经有人用了，换一个吧' }, 400);
-    const token = rid(16), id = rid(12);
-    await appendRow(env, 'trees', {
-      id, token, openHash, adminHash: await sha(pass), owner, treeName: tname, unlockAt,
-      theme: typeof obj.theme === 'string' ? obj.theme : JSON.stringify(obj.theme || {}),
-      rules: typeof obj.rules === 'string' ? obj.rules : JSON.stringify(obj.rules || {}),
-      createdAt: nowStr()
-    });
-    return json({ ok: true, tree: { id, token, treeName: tname, owner } });
+/** 校验验证码：成功 true；失败返回错误信息与状态码，并累计错误次数 */
+async function verifyCode(email, purpose, code) {
+  const now = Date.now();
+  const all = await readCol('codes');
+  const fresh = all.filter(c => c && c.sentAt > now - 24 * 3600 * 1000);
+  const list = fresh.filter(c => c.email === email && c.purpose === purpose).sort((a, b) => b.sentAt - a.sentAt);
+  if (!list.length) return { ok: false, error: '请先获取验证码', status: 400 };
+  const rec = list[0];
+  if (rec.exp < now) return { ok: false, error: '验证码已过期，请重新获取', status: 400 };
+  if ((rec.tries || 0) >= CODE_TRY_MAX) return { ok: false, error: '验证码错误次数过多，请重新获取', status: 400 };
+  const got = await hashCode(purpose, email, code);
+  let diff = got.length ^ rec.codeHash.length;
+  for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ (rec.codeHash.charCodeAt(i) || 0);
+  if (diff !== 0) {
+    rec.tries = (rec.tries || 0) + 1;
+    await writeCol('codes', fresh);
+    const left = CODE_TRY_MAX - rec.tries;
+    return { ok: false, error: left > 0 ? ('验证码不对，还可以再试 ' + left + ' 次') : '验证码错误次数过多，请重新获取', status: 400 };
   }
-
-  // find
-  if (act === 'find') {
-    const p = String(obj.pass || '');
-    if (p.length < 4) return json({ ok: false, error: '没有找到这个口令对应的树' }, 404);
-    const h = await sha(p);
-    const found = trees.find(t => t.openHash === h || t.adminHash === h);
-    if (!found) return json({ ok: false, error: '没有找到这个口令对应的树' }, 404);
-    return json({ ok: true, tree: { token: found.token, treeName: found.treeName, owner: String(found.owner || '') } });
-  }
-
-  // tree —— 读取树和挂件
-  if (act === 'tree') {
-    const t = await getTree(env, obj.token);
-    const pass = String(obj.pass || '');
-    const admin = await isAdmin(t, pass);
-    if (!t) return json({ ok: false, error: '这棵树不存在' }, 404);
-    if (!(admin || await isOpen(t, pass))) return json({ ok: false, error: '口令不对，打不开这棵树' }, 403);
-
-    const up = timeUp(t.unlockAt);
-    const rules = parseRules(t);
-    const lockMode = rules.lockMode || 'name';
-    const visibility = rules.visibility || 'owner';
-    const allOrn = await getCollection(env, 'ornaments');
-    const mine = allOrn.filter(o => String(o.treeId) === String(t.id));
-    const list = [];
-    for (const o of mine) {
-      const ou = up || !!(o.unlockedAt && String(o.unlockedAt).length);
-      let nm = String(o.name || '');
-      if (o.anon) nm = '匿名';
-      else if (!ou && lockMode === 'all') nm = '＊＊＊';
-      let tx = '', locked = true;
-      if (ou && (visibility === 'public' || admin)) { tx = String(o.text || ''); locked = false; }
-      list.push({
-        id: o.id, type: o.type, x: o.x, y: o.y, name: nm, anon: !!o.anon,
-        text: tx, textLocked: locked, unlocked: ou, createdAt: o.createdAt
-      });
-    }
-    const treeOut = {
-      token: t.token, treeName: t.treeName, owner: t.owner, unlockAt: t.unlockAt,
-      theme: parseTheme(t), rules: rules, unlocked: up, total: list.length,
-      lockedCount: list.filter(x => !x.unlocked).length, serverNow: nowStr()
-    };
-    return json({ ok: true, tree: treeOut, ornaments: list, isAdmin: admin });
-  }
-
-  // add —— 挂祝福
-  if (act === 'add') {
-    const t = await getTree(env, obj.token);
-    if (!t) return json({ ok: false, error: '这棵树不存在' }, 404);
-    let type = String(obj.type || '');
-    if (!['envelope', 'gift', 'ball', 'bell', 'stocking'].includes(type)) type = 'ball';
-    const tx = String(obj.text || '').trim();
-    const nm = String(obj.name || '').trim();
-    const anon = !!obj.anon;
-    if (!tx) return json({ ok: false, error: '写点内容再挂上去吧' }, 400);
-    if (tx.length > 200) return json({ ok: false, error: '留言最多 200 个字' }, 400);
-    if (!anon && !nm) return json({ ok: false, error: '填写昵称，或选择匿名' }, 400);
-    let x = Number(obj.x), y = Number(obj.y);
-    if (isNaN(x)) x = 50; if (isNaN(y)) y = 40;
-    x = Math.max(8, Math.min(92, Math.round(x * 100) / 100));
-    y = Math.max(12, Math.min(80, Math.round(y * 100) / 100));
-    const oid = rid(), created = nowStr();
-    await appendRow(env, 'ornaments', {
-      id: oid, treeId: t.id, type, name: nm, anon: anon ? 1 : 0, text: tx,
-      x, y, createdAt: created, unlockedAt: '', ip: clientIp(req)
-    });
-    return json({ ok: true, ornament: { id: oid, type, x, y, createdAt: created } });
-  }
-
-  // unlock —— 拒绝提前解锁
-  if (act === 'unlock') return json({ ok: false, error: '不能提前解锁，等解锁时间到再一起打开' }, 403);
-
-  // delete —— 删挂件（树主管理员或全站后台均可随时删除，不受解锁时间限制）
-  if (act === 'delete') {
-    const t = await getTree(env, obj.token);
-    const pass = String(obj.pass || '');
-    const oid = String(obj.id || '');
-    const adm = (await isAdmin(t, pass)) || (await isAdminKey(obj.key));
-    if (!adm) return json({ ok: false, error: '管理口令不对' }, 403);
-    if (!oid) return json({ ok: false, error: '缺少留言 id' }, 400);
-    if (!t) return json({ ok: false, error: '这棵树不存在' }, 404);
-    await deleteWhere(env, 'ornaments', o => String(o.treeId) === String(t.id) && String(o.id) === oid);
-    return json({ ok: true });
-  }
-
-  // update —— 改解锁时间/主题/规则/树名
-  if (act === 'update') {
-    const t = await getTree(env, obj.token);
-    if (!((await isAdmin(t, String(obj.pass || ''))) || (await isAdminKey(obj.key)))) return json({ ok: false, error: '管理口令不对' }, 403);
-    const patch = {};
-    if (obj.unlockAt) patch.unlockAt = String(obj.unlockAt);
-    if (obj.theme) patch.theme = obj.theme;
-    if (obj.rules) patch.rules = obj.rules;
-    if (obj.treeName) patch.treeName = String(obj.treeName);
-    await updateWhere(env, 'trees', x => String(x.token) === String(t.token), patch);
-    return json({ ok: true });
-  }
-
-  // login —— 校验管理口令
-  if (act === 'login') {
-    const t = await getTree(env, obj.token);
-    if (await isAdmin(t, String(obj.pass || ''))) return json({ ok: true });
-    return json({ ok: false, error: '管理口令不对' }, 403);
-  }
-
-  return json({ ok: false, error: '未知操作' }, 400);
+  return { ok: true };
 }
 
 // 暴露给 api-shim.js 在浏览器里接管 /api/* 请求
