@@ -125,7 +125,7 @@
     <section class="glass fw-intro">
       <p class="eyebrow">New Year Fireworks</p>
       <h1>跨年烟花</h1>
-      <p>写下名字和一句愿望，点亮属于你的那朵跨年烟花；也可以把祝福写进别人的烟花，为它充能。<br>2027 年 1 月 1 日 0 点，所有烟花会一起升空，把封在里面的愿望和祝福全部绽放出来。</p>
+      <p>写下名字和一句愿望，点亮属于你的那朵跨年烟花；也可以把祝福写进别人的烟花，为它充能。全程不用登录或口令，打开链接写名字就能参与。<br>2027 年 1 月 1 日 0 点，所有烟花会一起升空，把封在里面的愿望和祝福全部绽放出来。</p>
       <div class="fw-cd" id="fwCd">正在数着跨年的钟声…</div>
     </section>
 
@@ -211,6 +211,7 @@
 
   var state = { list: [], unlocked: false, charges: 0, loaded: false };
   var pendingId = '';
+  var deepHandled = false;
   var lastLaunch = 0;
   var playIdx = 0;
   var lastSyncCheck = 0;
@@ -309,6 +310,7 @@
           '</div>' +
           '<div class="acts">' +
             '<button class="ibtn charge" type="button" data-charge="' + esc(w.id) + '">充能 +1</button>' +
+            '<button class="ibtn" type="button" data-share="' + esc(w.id) + '">复制链接</button>' +
             '<button class="ibtn" type="button" data-peek="' + esc(w.id) + '">预览</button>' +
             (w.mine ? '<button class="ibtn danger" type="button" data-del="' + esc(w.id) + '">收起</button>' : '') +
           '</div>' +
@@ -327,6 +329,7 @@
         '</div>' +
         '<div class="acts">' +
           '<button class="ibtn charge" type="button" data-reveal="' + esc(w.id) + '">读祝福</button>' +
+          '<button class="ibtn" type="button" data-share="' + esc(w.id) + '">复制链接</button>' +
           (w.mine ? '<button class="ibtn danger" type="button" data-del="' + esc(w.id) + '">收起</button>' : '') +
         '</div>' +
       '</div>';
@@ -343,6 +346,49 @@
     renderList();
     renderCountdown();
     if (state.unlocked && !wasUnlocked) startBloom();
+    if (!deepHandled) {
+      var did = deepId();
+      if (did) {
+        var dw = byId(did);
+        if (dw) {
+          deepHandled = true;
+          setTimeout(function () {
+            if (state.unlocked) openReveal(dw.id); else openCharge(dw.id);
+          }, 350);
+        }
+      }
+    }
+  }
+
+  // 专属链接：fireworks?fw=<id>，打开后直接进入这朵烟花的充能 / 读祝福
+  function deepId() {
+    try {
+      var q = new URLSearchParams(location.search).get('fw');
+      if (q) return q;
+      var m = /(?:^|[#&])fw=([^&]+)/.exec(location.hash || '');
+      return m ? decodeURIComponent(m[1]) : '';
+    } catch (e) { return ''; }
+  }
+
+  function shareFirework(id) {
+    var link = location.origin + location.pathname + '?fw=' + encodeURIComponent(id);
+    function done() { NY.toast('专属链接已复制，发给朋友就能直接打开这朵烟花', 'ok'); }
+    function manual() { try { window.prompt('复制这个链接发给朋友：', link); } catch (e) { } }
+    function legacyCopy() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = link; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        ok ? done() : manual();
+      } catch (e) { manual(); }
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(done, legacyCopy);
+      } else legacyCopy();
+    } catch (e) { legacyCopy(); }
   }
 
   function load() {
@@ -505,6 +551,9 @@
 
     var ch = t.closest('[data-charge]');
     if (ch) { openCharge(ch.getAttribute('data-charge')); return; }
+
+    var sh = t.closest('[data-share]');
+    if (sh) { shareFirework(sh.getAttribute('data-share')); return; }
 
     var pv = t.closest('[data-peek]');
     if (pv) {
