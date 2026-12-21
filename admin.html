@@ -166,7 +166,12 @@
         '<span>·</span><span>绽放时间 ' + esc(fmt(f.unlockAt)) + '</span>' +
         '<span>·</span><span>火花 ' + cs.length + ' 颗</span>' +
         '<span>·</span><span>' + (rules.visibility === 'owner' ? '仅点火者可见' : '绽放后公开') +
-        (rules.anon === false ? ' · 禁止匿名' : '') + (rules.hideNames ? ' · 绽放前隐藏署名' : '') + '</span>';
+        (rules.anon === false ? ' · 禁止匿名' : '') + (rules.hideNames ? ' · 绽放前隐藏署名' : '') + '</span>' +
+        '<span>·</span><span>形状 ' + esc((f.style && f.style.shape) || 'mixed') +
+        ' · 大小 ' + esc((f.style && f.style.scale) || 1) + '× · 密度 ' + esc((f.style && f.style.density) || 1) + '×' +
+        ((f.style && f.style.sparkle === false) ? ' · 无余烬' : '') +
+        ((f.style && f.style.tint) ? ' · 自定义配色' : '') +
+        ((f.style && f.style.accent) ? ' · 自定义火花色' : '') + '</span>';
       var chargesHtml = cs.length ? '<div style="margin-top:10px;display:flex;flex-direction:column;gap:7px">' + cs.map(function (c) {
         return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid var(--line2)">' +
           '<div style="flex:1;min-width:0"><div style="font-size:13px;line-height:1.65;color:#e6edff;word-break:break-word">' + esc(c.text) + '</div>' +
