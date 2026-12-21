@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>时光信箱 · uoxiaohei 跨年小站</title>
+<meta name="description" content="给明年的自己留一句话，今年可以读读去年写下的。">
+<script src="api-bundle.js"></script>
+<script src="api-shim.js"></script>
+<link rel="stylesheet" href="ui.css">
+<style>
+  .letters-wrap{max-width:820px;margin:0 auto;padding:0 22px}
+  .gate-card{margin-top:28px;padding:44px 26px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .gate-card .lock{width:58px;height:58px;border-radius:20px;display:grid;place-items:center;background:rgba(247,213,144,.1);border:1px solid rgba(247,213,144,.28);color:var(--gold2)}
+  .gate-card h2{margin:2px 0 0;font-size:18px;letter-spacing:.08em}
+  .gate-card p{margin:0;max-width:420px;color:var(--sub);font-size:13.5px;line-height:1.85}
+
+  .write-card{margin-top:26px;padding:24px 24px 22px}
+  .write-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .write-hd h2{margin:0;font-size:17px;letter-spacing:.08em}
+  .write-card textarea{min-height:128px}
+  .opts-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .opts-label{font-size:12.5px;color:var(--sub);letter-spacing:.08em}
+  .open-opts{display:flex;gap:8px;flex-wrap:wrap}
+  .opt{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--sub);font-size:12.5px;cursor:pointer;transition:all .22s}
+  .opt:hover{color:var(--ink);border-color:rgba(255,255,255,.24)}
+  .opt.active{color:#231a06;font-weight:700;background:linear-gradient(135deg,var(--gold2),var(--gold));border-color:transparent}
+  .custom-when{margin-top:12px}
+  .custom-when .input{max-width:260px;color-scheme:dark}
+  .write-ft{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap}
+  .write-ft .hint{font-size:11.5px;color:var(--dim);line-height:1.7;max-width:440px}
+
+  .lt-section{margin-top:34px}
+  .lt-section .section-hd{margin-bottom:6px}
+  .lt-section .section-hd h2{font-size:18px}
+  .letter-card{margin-top:11px;padding:18px 20px 15px;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.024));border:1px solid var(--line2);transition:border-color .25s}
+  .letter-card:hover{border-color:var(--line)}
+  .letter-card .lc-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .letter-card .lc-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--dim)}
+  .letter-card.opened{border-color:rgba(147,230,196,.22);background:linear-gradient(160deg,rgba(147,230,196,.065),rgba(255,255,255,.02))}
+  .letter-card .lc-text{margin:10px 0 0;white-space:pre-wrap;line-height:1.9;font-size:15px;color:#eef3ff;word-break:break-word}
+  .letter-card.sealed .lc-text{margin-top:12px;padding:16px 14px;border:1px dashed var(--line2);border-radius:13px;text-align:center;color:var(--dim);font-size:12.5px;letter-spacing:.08em;background:rgba(255,255,255,.02)}
+  .letter-card .lc-ft{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:12px;color:var(--dim);flex-wrap:wrap}
+  .letter-card .cd{color:var(--gold2);letter-spacing:.04em}
+  .sealed-title{display:flex;align-items:center;gap:8px;font-size:13.5px;color:#e6edff;letter-spacing:.04em}
+  .sealed-title svg{color:var(--gold2);flex:0 0 auto}
+
+  @media (max-width:560px){
+    .letters-wrap{padding:0 16px}
+    .write-card{padding:20px 18px 18px}
+    .write-ft{flex-direction:column;align-items:flex-start}
+    .write-ft .btn{width:100%}
+  }
+</style>
+</head>
+<body data-page="letters">
+<header class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="./"><span class="dot"></span><b>uoxiaohei</b><small>跨年小站</small></a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="./">首页</a>
+      <a href="fireworks">跨年烟花</a>
+      <a href="letters" class="active">时光信箱</a>
+    </nav>
+    <div class="nav-user" id="navUser"></div>
+  </div>
+</header>
+
+<main>
+  <div class="page-head">
+    <p class="eyebrow">A Letter to Next Year</p>
+    <h1>时光信箱</h1>
+    <p>给明年的自己留一句话。今年，可以先读读去年写下的。</p>
+  </div>
+
+  <div class="letters-wrap">
+    <section class="glass gate-card" id="ltGate" hidden>
+      <span class="lock" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.2"/></svg>
+      </span>
+      <h2>登录后，打开你的时光信箱</h2>
+      <p>写给明年的自己，明年元旦它会准时开启；今年，你也能在这里读到去年留下的那句话。</p>
+      <button class="btn primary" type="button" data-open-auth="login">登录 / 注册</button>
+    </section>
+
+    <div id="ltBody" hidden>
+      <section class="glass write-card">
+        <div class="write-hd">
+          <h2>写给明年的自己</h2>
+          <span class="chip gold">封存信</span>
+        </div>
+        <textarea class="textarea" id="ltText" maxlength="500" placeholder="现在的你在想什么？希望明年的自己变成什么样子？&#10;写下它，等明年来拆。"></textarea>
+        <div class="counter" id="ltCount" style="margin-top:6px">0 / 500</div>
+        <div class="opts-row">
+          <span class="opts-label">什么时候打开</span>
+          <div class="open-opts" id="ltOpts">
+            <button class="opt active" type="button" data-opt="newyear">明年元旦</button>
+            <button class="opt" type="button" data-opt="today">明年今天</button>
+            <button class="opt" type="button" data-opt="custom">自定义</button>
+          </div>
+        </div>
+        <div class="custom-when" id="ltCustomWrap" hidden>
+          <input class="input" type="datetime-local" id="ltCustom">
+        </div>
+        <div class="form-err" id="ltErr" style="margin-top:10px"></div>
+        <div class="write-ft">
+          <span class="hint" id="ltWhenHint">将在 2027-01-01 00:00 开启 · 开启之前，连你自己也看不到内容。</span>
+          <button class="btn primary" id="ltSubmit" type="button">封存这封信</button>
+        </div>
+      </section>
+
+      <section class="lt-section">
+        <div class="section-hd">
+          <div>
+            <h2>今年开启 · 去年的你</h2>
+            <p class="muted">时间到了的信会出现在这里，随时可以重读。</p>
+          </div>
+          <span class="chip mint" id="ltOpenedCount">0 封</span>
+        </div>
+        <div id="ltOpened"><div class="empty">正在打开信箱…</div></div>
+      </section>
+
+      <section class="lt-section">
+        <div class="section-hd">
+          <div>
+            <h2>封存中 · 等待明年</h2>
+            <p class="muted">还没到开启时间的信，安安静静地封在这里。</p>
+          </div>
+          <span class="chip gold" id="ltSealedCount">0 封</span>
+        </div>
+        <div id="ltSealed"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <span>© 2027 uoxiaohei 跨年小站</span>
+  <span class="foot-links">
+    <a href="./">首页</a>
+    <a href="fireworks">跨年烟花</a>
+  </span>
+</footer>
+
+<script src="ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var NY = window.NY, $ = NY.$, esc = NY.esc, pad = NY.pad2;
+
+  var openMode = 'newyear';
+  var letters = [];
+  var opts = null;
+  var tickTimer = 0;
+
+  function buildOpts() {
+    var b = NY.bjParts();
+    var ny = b.y + 1;
+    opts = {
+      newyear: ny + '-01-01T00:00',
+      today: ny + '-' + pad(b.m) + '-' + pad(b.d) + 'T' + pad(b.h) + ':' + pad(b.mi),
+      ny: ny, mmdd: pad(b.m) + '-' + pad(b.d)
+    };
+    var btns = NY.$all('#ltOpts .opt');
+    if (btns[0]) btns[0].textContent = '明年元旦 · ' + ny + '-01-01';
+    if (btns[1]) btns[1].textContent = '明年今天 · ' + ny + '-' + opts.mmdd;
+    var custom = $('#ltCustom');
+    if (custom) {
+      custom.min = b.y + '-' + pad(b.m) + '-' + pad(b.d) + 'T' + pad(b.h) + ':' + pad(b.mi);
+      custom.max = '2100-12-31T23:59';
+      if (!custom.value) custom.value = opts.newyear;
+    }
+  }
+
+  function currentOpenAt() {
+    if (openMode === 'newyear') return opts.newyear;
+    if (openMode === 'today') return opts.today;
+    return ($('#ltCustom').value || '').trim();
+  }
+
+  function refreshHint() {
+    var v = currentOpenAt();
+    var hint = $('#ltWhenHint');
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) {
+      hint.textContent = '请选择一个完整的开启时间。';
+      return;
+    }
+    hint.textContent = '将在 ' + NY.fmtShort(v) + ' 开启 · 开启之前，连你自己也看不到内容。';
+  }
+
+  function pickOpt(mode) {
+    openMode = mode;
+    NY.$all('#ltOpts .opt').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-opt') === mode); });
+    $('#ltCustomWrap').hidden = mode !== 'custom';
+    $('#ltErr').textContent = '';
+    refreshHint();
+  }
+
+  function renderLetters() {
+    var opened = letters.filter(function (l) { return l.opened; })
+      .sort(function (a, b) { return NY.parseBj(b.openAt) - NY.parseBj(a.openAt); });
+    var sealed = letters.filter(function (l) { return !l.opened; })
+      .sort(function (a, b) { return NY.parseBj(a.openAt) - NY.parseBj(b.openAt); });
+
+    $('#ltOpenedCount').textContent = opened.length + ' 封';
+    $('#ltSealedCount').textContent = sealed.length + ' 封';
+
+    var curYear = NY.bjParts().y;
+    if (!opened.length) {
+      $('#ltOpened').innerHTML = '<div class="empty">还没有开启的信。<br>去年写给自己的话，会在开启那天出现在这里；今年写下的，明年元旦见。</div>';
+    } else {
+      $('#ltOpened').innerHTML = opened.map(function (l) {
+        var fromLastYear = Number(String(l.createdAt || '').slice(0, 4)) < curYear;
+        return '<article class="letter-card opened">' +
+          '<div class="lc-hd">' +
+            '<div class="lc-meta">' +
+              '<span class="chip mint">已开启</span>' +
+              (fromLastYear ? '<span class="chip gold">来自去年的你</span>' : '') +
+              '<span>写于 ' + esc(NY.fmtShort(l.createdAt)) + '</span>' +
+              '<span>·</span><span>开启于 ' + esc(NY.fmtShort(l.openAt)) + '</span>' +
+            '</div>' +
+            '<button class="ibtn danger" type="button" data-lt-del="' + esc(l.id) + '" style="border:1px solid rgba(255,140,140,.28);background:rgba(255,120,120,.06);color:#ffb2b2;font-size:11.5px;padding:4px 10px;border-radius:999px;cursor:pointer">销毁</button>' +
+          '</div>' +
+          '<div class="lc-text">' + esc(l.text) + '</div>' +
+        '</article>';
+      }).join('');
+    }
+
+    if (!sealed.length) {
+      $('#ltSealed').innerHTML = '<div class="empty">还没有封存的信。写下第一句给明年的话吧。</div>';
+    } else {
+      $('#ltSealed').innerHTML = sealed.map(function (l) {
+        return '<article class="letter-card sealed">' +
+          '<div class="lc-hd">' +
+            '<div class="sealed-title">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>' +
+              '<span>将在 ' + esc(NY.fmtShort(l.openAt)) + ' 开启</span>' +
+            '</div>' +
+            '<button class="ibtn danger" type="button" data-lt-del="' + esc(l.id) + '" style="border:1px solid rgba(255,140,140,.28);background:rgba(255,120,120,.06);color:#ffb2b2;font-size:11.5px;padding:4px 10px;border-radius:999px;cursor:pointer">焚毁</button>' +
+          '</div>' +
+          '<div class="lc-text">内容已封存 · 到时间才会打开</div>' +
+          '<div class="lc-ft"><span>写于 ' + esc(NY.fmtShort(l.createdAt)) + '</span>' +
+            '<span class="cd" data-open="' + esc(l.openAt) + '">还有 ' + esc(NY.humanLeft(NY.timeLeft(l.openAt))) + '</span></div>' +
+        '</article>';
+      }).join('');
+    }
+  }
+
+  function tickCountdowns() {
+    NY.$all('.cd[data-open]').forEach(function (el) {
+      var left = NY.timeLeft(el.getAttribute('data-open'));
+      if (left <= 0) { loadLetters(); return; }
+      el.textContent = '还有 ' + NY.humanLeft(left);
+    });
+  }
+
+  async function loadLetters() {
+    if (!NY.auth.user) return;
+    try {
+      var d = await NY.api.get('/api/letters?token=' + encodeURIComponent(NY.auth.token));
+      letters = d.letters || [];
+      renderLetters();
+    } catch (e) {
+      if (e.status === 401) { NY.auth.refresh(); return; }
+      $('#ltOpened').innerHTML = '<div class="empty">信箱暂时打不开：' + esc(e.message || '请稍后再试') + '</div>';
+    }
+  }
+
+  async function submitLetter() {
+    var errEl = $('#ltErr');
+    errEl.textContent = '';
+    var text = $('#ltText').value.trim();
+    var openAt = currentOpenAt();
+    if (!text) { errEl.textContent = '还没写内容呢，写一句给明年的自己吧'; $('#ltText').focus(); return; }
+    if (text.length > 500) { errEl.textContent = '一封信最多 500 个字'; return; }
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(openAt)) { errEl.textContent = '请选择一个完整的开启时间'; return; }
+    var openMs = NY.parseBj(openAt);
+    if (isNaN(openMs)) { errEl.textContent = '开启时间格式不对'; return; }
+    if (openMs <= Date.now()) { errEl.textContent = '开启时间要选在未来的某一天'; return; }
+    var btn = $('#ltSubmit');
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = '封存中…';
+    try {
+      var d = await NY.api.post('/api/letters', { token: NY.auth.token, text: text, openAt: openAt });
+      letters.unshift(d.letter);
+      renderLetters();
+      $('#ltText').value = '';
+      $('#ltCount').textContent = '0 / 500';
+      NY.toast('已封存，' + NY.fmtShort(openAt) + ' 见', 'ok');
+    } catch (e) {
+      if (e.status === 401) { NY.auth.open('login'); return; }
+      errEl.textContent = e.message || '封存失败，请稍后再试';
+    } finally {
+      btn.disabled = false; btn.textContent = '封存这封信';
+    }
+  }
+
+  document.addEventListener('click', async function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var opt = t.closest('#ltOpts .opt');
+    if (opt) { pickOpt(opt.getAttribute('data-opt')); return; }
+    if (t.closest('#ltSubmit')) { submitLetter(); return; }
+    var del = t.closest('[data-lt-del]');
+    if (del) {
+      var id = del.getAttribute('data-lt-del');
+      var target = letters.find(function (l) { return l.id === id; });
+      var word = target && target.opened ? '销毁' : '焚毁';
+      if (!confirm('确定要' + word + '这封信吗？' + word + '后就找不回来了。')) return;
+      del.disabled = true;
+      try {
+        await NY.api.post('/api/letters/delete', { token: NY.auth.token, id: id });
+        letters = letters.filter(function (l) { return l.id !== id; });
+        renderLetters();
+        NY.toast('这封信已' + word, 'ok');
+      } catch (err) {
+        del.disabled = false;
+        NY.toast(err.message || '操作失败', 'err');
+      }
+    }
+  });
+
+  $('#ltText').addEventListener('input', function () {
+    $('#ltCount').textContent = this.value.length + ' / 500';
+    $('#ltErr').textContent = '';
+  });
+  $('#ltCustom').addEventListener('input', function () { $('#ltErr').textContent = ''; refreshHint(); });
+
+  function renderAuth() {
+    var user = NY.auth.user;
+    $('#ltGate').hidden = !!user;
+    $('#ltBody').hidden = !user;
+    if (user) { loadLetters(); }
+    else { letters = []; }
+  }
+
+  buildOpts();
+  pickOpt('newyear');
+  renderAuth();
+  NY.auth.onChange(renderAuth);
+  tickTimer = setInterval(tickCountdowns, 30000);
+})();
+</script>
+</body>
+</html>
