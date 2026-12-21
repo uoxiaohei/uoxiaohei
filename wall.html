@@ -1,184 +1,20 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<script src="./api-bundle.js"></script>
-<script src="./api-shim.js"></script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>大家的祝福</title>
-<style>
-  :root{--line:rgba(255,255,255,.12);--card:rgba(255,255,255,.06);--sub:#9fb0cc;--gold:#f6d38a}
-  *{box-sizing:border-box}
-  body{
-    margin:0;min-height:100vh;padding:26px 16px 60px;
-    background:
-      radial-gradient(1100px 600px at 20% -10%, #1a2b52 0%, transparent 60%),
-      radial-gradient(900px 500px at 100% 10%, #123 0%, transparent 50%),
-      #0b1020;
-    color:#eaf2ff;font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
-  }
-  .wrap{max-width:720px;margin:0 auto}
-  header{text-align:center;margin-bottom:26px}
-  h1{margin:0 0 8px;font-size:1.4rem;letter-spacing:.08em;
-     background:linear-gradient(115deg,#fff 10%,#ffe6a8 50%,#ff9db4 80%,#8fffd4 100%);
-     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-  .sub{font-size:.76rem;color:var(--sub);letter-spacing:.1em}
-  .stats{display:flex;gap:10px;justify-content:center;margin-top:14px}
-  .stat{
-    background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 16px;text-align:center;
-    backdrop-filter:blur(8px) saturate(150%);
-    -webkit-backdrop-filter:blur(8px) saturate(150%);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 20px -12px rgba(0,0,0,.8);
-  }
-  .stat{position:relative;overflow:hidden}
-  .stat::before{
-    content:"";position:absolute;left:8%;right:8%;top:0;height:45%;
-    border-radius:0 0 50% 50%;
-    background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 72%);
-    pointer-events:none;
-  }
-  .stat b{display:block;font-size:19px;color:var(--gold)}
-  .stat small{font-size:11px;color:var(--sub)}
-  section{margin-top:26px}
-  h2{font-size:.86rem;color:var(--sub);font-weight:600;letter-spacing:.14em;margin:0 0 12px}
-  .list{display:flex;flex-direction:column;gap:10px}
-  .item{
-    position:relative;
-    background:linear-gradient(155deg,rgba(255,255,255,.085),rgba(255,255,255,.028));
-    border:1px solid var(--line);border-radius:14px;padding:14px 16px;
-    display:flex;gap:12px;align-items:flex-start;
-    backdrop-filter:blur(10px) saturate(155%);
-    -webkit-backdrop-filter:blur(10px) saturate(155%);
-    box-shadow:
-      inset 0 0 0 1px rgba(255,255,255,.10),
-      inset 1.5px 1.5px 1px rgba(255,255,255,.22),
-      inset -1px -1.5px 1px rgba(255,255,255,.08),
-      0 14px 34px -16px rgba(0,0,0,.85),
-      0 0 0 1px rgba(255,150,190,.05);
-    transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;
-  }
-  .item::before{
-    content:"";position:absolute;left:10%;right:10%;top:0;height:46%;
-    border-radius:0 0 50% 50%;
-    background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 72%);
-    pointer-events:none;
-  }
-  .item:hover{
-    transform:translateY(-2px);
-    box-shadow:
-      inset 0 0 0 1px rgba(255,255,255,.16),
-      inset 1.5px 1.5px 1px rgba(255,255,255,.28),
-      0 20px 42px -18px rgba(0,0,0,.9),
-      0 0 26px -8px rgba(255,190,150,.22);
-  }
-  .avatar{
-    width:34px;height:34px;border-radius:50%;flex:0 0 34px;
-    display:flex;align-items:center;justify-content:center;font-size:15px;
-    background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
-    border:1px solid rgba(255,255,255,.14);
-  }
-  .body{flex:1;min-width:0}
-  .who{font-size:.78rem;color:var(--gold);margin-bottom:5px}
-  .text{font-size:.92rem;line-height:1.65;word-break:break-word}
-  .time{margin-top:7px;font-size:11px;color:rgba(160,180,210,.55)}
-  .empty{color:var(--sub);font-size:.82rem;padding:18px;border:1px dashed var(--line);border-radius:14px;text-align:center}
-  .back{
-    position:fixed;left:16px;bottom:18px;padding:10px 18px;border-radius:999px;
-    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);
-    color:#fff;text-decoration:none;font-size:.78rem;letter-spacing:.08em;
-    backdrop-filter:blur(10px);
-  }
-  .hint{text-align:center;font-size:11px;color:rgba(150,170,200,.4);margin-top:26px}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="refresh" content="0;url=fireworks.html">
+<title>跨年烟花 · uoxiaohei 跨年小站</title>
+<script src="api-bundle.js"></script>
+<script src="api-shim.js"></script>
+<link rel="stylesheet" href="ui.css">
 </head>
-<body>
-<div class="wrap">
-  <header>
-    <h1>🎄 大家的祝福</h1>
-    <p class="sub">来自每一位写下心愿的人</p>
-    <div class="stats">
-      <div class="stat"><b id="cWish">0</b><small>许愿</small></div>
-      <div class="stat"><b id="cReply">0</b><small>回赠</small></div>
-    </div>
-  </header>
-
-  <section>
-    <h2>✨ 流星许愿</h2>
-    <div class="list" id="wishList"></div>
-  </section>
-
-  <section>
-    <h2>💌 回赠祝福</h2>
-    <div class="list" id="replyList"></div>
-  </section>
-
-  <p class="hint" id="hint">每 10 秒自动刷新</p>
-</div>
-
-<a class="back" href="./">← 回到信</a>
-
-<script>
-(function(){
-  var wishList = document.getElementById('wishList');
-  var replyList = document.getElementById('replyList');
-  var cWish = document.getElementById('cWish');
-  var cReply = document.getElementById('cReply');
-  var hint = document.getElementById('hint');
-
-  function esc(s){
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-    });
-  }
-
-  function initial(name){
-    var t = String(name || '').trim();
-    return t ? t.charAt(0).toUpperCase() : '🎁';
-  }
-
-  function render(list, target){
-    if (!list || !list.length){
-      target.innerHTML = '<div class="empty">还没有人留下祝福</div>';
-      return;
-    }
-    var items = list.slice().reverse();
-    target.innerHTML = items.map(function(it){
-      var who = (it.name && String(it.name).trim()) ? esc(it.name) : '神秘的朋友';
-      return '<div class="item">' +
-        '<div class="avatar">' + esc(initial(it.name)) + '</div>' +
-        '<div class="body">' +
-          '<div class="who">' + who + '</div>' +
-          '<div class="text">' + esc(it.text) + '</div>' +
-          '<div class="time">' + esc(it.time || '') + '</div>' +
-        '</div>' +
-      '</div>';
-    }).join('');
-  }
-
-  function load(){
-    fetch('/api/records', { cache: 'no-store' })
-      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function(d){
-        var wishes = d.wishes || [];
-        var replies = d.replies || [];
-        cWish.textContent = wishes.length;
-        cReply.textContent = replies.length;
-        render(wishes, wishList);
-        render(replies, replyList);
-        hint.textContent = '每 10 秒自动刷新 · ' + new Date().toLocaleTimeString();
-      })
-      .catch(function(e){
-        hint.textContent = '读取失败：' + e.message;
-      });
-  }
-
-  load();
-  setInterval(load, 10000);
-})();
-</script>
-<script>
-/* 云端访问埋点（无阻塞，仅云端版） */
-try { navigator.sendBeacon ? navigator.sendBeacon('/api/visit?page=wall') : fetch('/api/visit?page=wall',{mode:'no-cors'}); } catch(e) {}
-</script>
+<body data-page="fireworks" style="display:flex;align-items:center;justify-content:center;min-height:100vh">
+  <div class="glass pad" style="text-align:center;max-width:340px">
+    <p class="eyebrow">2027 · 元旦改版</p>
+    <p style="margin:10px 0 16px;color:var(--sub);font-size:13.5px">祝福墙已经搬进了跨年烟花里，正在带你过去…</p>
+    <a class="btn primary sm" href="fireworks">前往跨年烟花</a>
+  </div>
+  <script>location.replace('fireworks.html' + location.hash);</script>
 </body>
 </html>
