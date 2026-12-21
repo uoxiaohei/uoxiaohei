@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>跨年烟花 · uoxiaohei 跨年小站</title>
-<meta name="description" content="点亮属于自己的跨年烟花，把专属链接发给朋友，让他们把祝福充能进去；到绽放时间，所有祝福一起亮出来。">
+<title>烟花秀 · uoxiaohei 跨年小站</title>
+<meta name="description" content="添加属于自己的跨年烟花，把专属链接发给朋友，让他们把祝福充能进去；到绽放时间，所有祝福一起亮出来。">
 <script src="api-bundle.js"></script>
 <script src="api-shim.js"></script>
 <link rel="stylesheet" href="ui.css">
@@ -131,9 +131,7 @@
   .admin-text{margin:8px 0 0;font-size:12.5px;line-height:1.75;color:#dbe6fb;white-space:pre-wrap;word-break:break-word}
   .admin-btns{display:flex;gap:8px;margin-top:10px}
   .admin-btns .btn{flex:1;padding:7px 10px;font-size:11.5px}
-  .admin-time{display:flex;gap:8px;align-items:center;margin:0 0 12px}
-  .admin-time .input{height:40px;padding:0 12px;font-size:13px;flex:1;min-width:0}
-  .admin-time .btn{height:40px;padding:0 14px;font-size:12px}
+  .admin-lock{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(247,213,144,.07);border:1px solid rgba(247,213,144,.24);font-size:12.5px;color:var(--gold2);letter-spacing:.03em;line-height:1.7}
   .admin-danger{margin-top:14px;padding-top:12px;border-top:1px solid var(--line2);display:flex;justify-content:center}
   .danger-link{background:none;border:none;color:#ff9f9f;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 
@@ -166,7 +164,7 @@
     <a class="brand" href="./"><span class="dot"></span><b>uoxiaohei</b><small>跨年小站</small></a>
     <nav class="nav-links" aria-label="主导航">
       <a href="./">首页</a>
-      <a href="fireworks" class="active">跨年烟花</a>
+      <a href="fireworks" class="active">烟花秀</a>
       <a href="letters">时光信箱</a>
     </nav>
     <div class="nav-user" id="navUser"></div>
@@ -174,11 +172,11 @@
 </header>
 
 <main class="wrap-fw">
-  <!-- ========== 点亮一朵 ========== -->
+  <!-- ========== 添加烟花 ========== -->
   <section class="view" id="viewCreate" hidden>
     <header class="hd">
       <p class="eyebrow">New Year · 2027</p>
-      <h1>点亮一朵<br>跨年烟花</h1>
+      <h1>添加一朵<br>跨年烟花</h1>
       <p class="sub">把朋友们的祝福封进烟花里，<br>到绽放时间，一起亮出来。</p>
     </header>
 
@@ -192,7 +190,7 @@
       <label class="f"><span>封在烟花里的愿望 <em class="counter" id="cWishCount">0 / 200</em></span>
         <textarea class="textarea" id="cWish" maxlength="200" placeholder="写一句愿望，或想对明年说的话…"></textarea>
       </label>
-      <label class="f"><span>绽放时间（到点才公开愿望和祝福）</span>
+      <label class="f"><span>绽放时间（设定后不能修改，到点才公开愿望和祝福）</span>
         <input class="input" id="cTime" type="datetime-local" value="2027-01-01T00:00">
       </label>
       <div class="f"><span>烟花的样子</span>
@@ -206,11 +204,11 @@
         </div>
       </div>
       <div class="form-err" id="cErr"></div>
-      <button class="btn primary block" id="cSubmit" type="button">点亮烟花</button>
+      <button class="btn primary block" id="cSubmit" type="button">添加烟花</button>
     </div>
 
     <div class="glass card" id="createdBox" hidden>
-      <p class="m-title">烟花已经点亮 🎆</p>
+      <p class="m-title">烟花已添加 🎆</p>
       <p class="m-sub">把专属链接发给朋友，他们打开就能为它充能、写下祝福——<b>不用口令，链接就是钥匙</b>。</p>
       <div class="copybox">
         <input id="shareLink" readonly>
@@ -236,7 +234,7 @@
   <section class="view" id="viewFw" hidden>
     <header class="hd">
       <p class="eyebrow" id="tOwner">—</p>
-      <h1 id="tName">跨年烟花</h1>
+      <h1 id="tName">烟花秀</h1>
       <p class="sub" id="tCountdown">…</p>
       <p class="t-wish" id="tWish" hidden></p>
     </header>
@@ -254,7 +252,7 @@
       <button class="btn ghost" id="btnAdmin" type="button" hidden>我的烟花管理</button>
     </div>
 
-    <p class="foot"><a class="link-btn" href="fireworks">我也点亮一朵跨年烟花 →</a></p>
+    <p class="foot"><a class="link-btn" href="fireworks">我也来添加烟花 →</a></p>
   </section>
 
   <!-- ========== 找不到这朵烟花 ========== -->
@@ -265,7 +263,7 @@
       <p class="sub" id="missSub">它可能已经被收起了。</p>
     </header>
     <div class="actions" style="max-width:300px;margin:0 auto">
-      <a class="btn primary" href="fireworks">去点亮一朵自己的烟花</a>
+      <a class="btn primary" href="fireworks">去添加一朵自己的烟花</a>
     </div>
   </section>
 </main>
@@ -284,7 +282,7 @@
 <!-- 绽放后查看这朵烟花 -->
 <section class="modal glass reveal" id="revealModal" hidden>
   <button class="close" id="revealClose" type="button" aria-label="关闭">✕</button>
-  <p class="m-title" id="rvTitle">跨年烟花</p>
+  <p class="m-title" id="rvTitle">烟花</p>
   <p class="m-sub" id="rvSub"></p>
   <div class="reveal-wish">
     <div class="lbl">封在烟花里的愿望</div>
@@ -325,11 +323,8 @@
 <section class="sheet glass" id="adminSheet" hidden>
   <button class="close" id="adminClose" type="button" aria-label="关闭">✕</button>
   <p class="m-title">我的烟花管理</p>
-  <p class="m-sub" id="adminSub">只有点亮这朵烟花的这台设备能管理它（不用口令）。</p>
-  <div class="admin-time">
-    <input class="input" id="adTime" type="datetime-local">
-    <button class="btn ghost" id="adSaveTime" type="button">改绽放时间</button>
-  </div>
+  <p class="m-sub" id="adminSub">只有添加这朵烟花的这台设备能管理它（不用口令）。</p>
+  <p class="admin-lock" id="adminLockTime">—</p>
   <div class="stats" id="adStats" style="margin:0 0 12px"></div>
   <div id="adminList"></div>
   <div class="admin-danger"><button class="danger-link" id="adDeleteFw" type="button">收起这朵烟花（连同里面的祝福）</button></div>
@@ -445,7 +440,7 @@
   // ---------- 渲染烟花页 ----------
   function renderFw() {
     var f = state.fw; if (!f) return;
-    document.title = f.name + ' · 跨年烟花';
+    document.title = f.name + ' · 烟花秀';
     $('#tOwner').textContent = '点火者 · ' + f.owner;
     $('#tName').textContent = f.name;
     var wishEl = $('#tWish');
@@ -540,8 +535,8 @@
   function openReveal() {
     var f = state.fw; if (!f || !f.unlocked) return;
     state.revealing = true;
-    $('#rvTitle').textContent = '「' + f.name + '」的跨年烟花';
-    $('#rvSub').textContent = '点火者 ' + f.owner + ' · 点亮于 ' + NY.fmtShort(f.createdAt) + ' · 收到 ' + f.total + ' 条充能祝福';
+    $('#rvTitle').textContent = '「' + f.name + '」这朵烟花';
+    $('#rvSub').textContent = '点火者 ' + f.owner + ' · 添加于 ' + NY.fmtShort(f.createdAt) + ' · 收到 ' + f.total + ' 条充能祝福';
     $('#rvWish').textContent = f.wish || '（没有留下愿望）';
     $('#rvBy').textContent = '—— ' + f.owner;
     var cs = f.charges || [];
@@ -576,7 +571,7 @@
       errEl.textContent = '选一个绽放时间吧'; timeEl.focus(); return;
     }
     if (btn.disabled) return;
-    btn.disabled = true; btn.textContent = '正在点亮…';
+    btn.disabled = true; btn.textContent = '正在添加…';
     try {
       var d = await NY.api.post('/api/fireworks', {
         owner: owner, name: name, wish: wish, color: state.color, unlockAt: time,
@@ -597,12 +592,12 @@
       $('#cFormCard').hidden = true;
       $('#createdBox').hidden = false;
       $('#cErr').textContent = '';
-      NY.toast('烟花已经点亮 🎆', 'ok');
+      NY.toast('烟花已添加 🎆', 'ok');
       window.scrollTo(0, 0);
     } catch (e) {
-      errEl.textContent = e.message || '点亮失败，请稍后再试';
+      errEl.textContent = e.message || '添加失败，请稍后再试';
     } finally {
-      btn.disabled = false; btn.textContent = '点亮烟花';
+      btn.disabled = false; btn.textContent = '添加烟花';
     }
   }
 
@@ -656,7 +651,7 @@
   // ---------- 我的烟花管理 ----------
   function renderAdmin() {
     var f = state.fw; if (!f) return;
-    $('#adTime').value = f.unlockAt || '';
+    $('#adminLockTime').textContent = '绽放时间：' + NY.fmtShort(f.unlockAt) + '（已锁定，不能修改）';
     $('#adStats').textContent = f.total + ' 条充能祝福 · ' + f.lockedCount + ' 条未解锁';
     var cs = f.charges || [];
     var list = $('#adminList');
@@ -673,7 +668,7 @@
   }
 
   function openAdmin() {
-    if (!state.fw || !state.fw.mine) { NY.toast('只有点亮这朵烟花的设备可以管理它', 'err'); return; }
+    if (!state.fw || !state.fw.mine) { NY.toast('只有添加这朵烟花的设备可以管理它', 'err'); return; }
     renderAdmin();
     openLayer('adminSheet');
   }
@@ -690,11 +685,11 @@
     }
     if (t.closest('#copyLink')) {
       var id0 = state.id || (state.fw && state.fw.id);
-      if (id0) copyText('来我的跨年烟花「' + (state.fw ? state.fw.name : '') + '」充能：' + shareUrl(id0) + '\n打开链接就能写祝福，不用口令。', '链接已复制，发给朋友吧');
+      if (id0) copyText('来我的烟花秀「' + (state.fw ? state.fw.name : '') + '」充能：' + shareUrl(id0) + '\n打开链接就能写祝福，不用口令。', '链接已复制，发给朋友吧');
       return;
     }
     if (t.closest('#btnShare')) {
-      if (state.fw) copyText('来我的跨年烟花「' + state.fw.name + '」充能：' + shareUrl(state.fw.id) + '\n打开链接就能写祝福，不用口令。', '链接已复制，发给朋友吧');
+      if (state.fw) copyText('来我的烟花秀「' + state.fw.name + '」充能：' + shareUrl(state.fw.id) + '\n打开链接就能写祝福，不用口令。', '链接已复制，发给朋友吧');
       return;
     }
     if (t.closest('#btnCharge')) { openCharge(); return; }
@@ -738,17 +733,6 @@
         ad.disabled = false;
         NY.toast(err.message || '删除失败', 'err');
       }
-      return;
-    }
-    if (t.closest('#adSaveTime')) {
-      var v = $('#adTime').value;
-      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v || '') || isNaN(NY.parseBj(v))) { NY.toast('时间格式不对', 'err'); return; }
-      try {
-        var r = await NY.api.post('/api/fireworks/update', { id: state.id, unlockAt: v });
-        if (r.firework) applyFw(r.firework);
-        renderAdmin();
-        NY.toast('绽放时间已更新', 'ok');
-      } catch (err) { NY.toast(err.message || '修改失败', 'err'); }
       return;
     }
     if (t.closest('#adDeleteFw')) {
