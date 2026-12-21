@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>uoxiaohei 跨年小站 · 2027 新年快乐</title>
-<meta name="description" content="点亮跨年烟花、给别人的烟花充能写祝福，跨年 0 点一起绽放。uoxiaohei 的元旦跨年小站：跨年烟花、时光信箱。">
+<meta name="description" content="点亮属于自己的跨年烟花，把专属链接发给朋友，让他们把祝福充能进去；到绽放时间，所有祝福一起亮出来。uoxiaohei 的元旦跨年小站：跨年烟花、时光信箱。">
 <script src="api-bundle.js"></script>
 <script src="api-shim.js"></script>
 <link rel="stylesheet" href="ui.css">
@@ -90,7 +90,7 @@
     <div class="hero-inner">
       <p class="eyebrow rise">2027 · 元旦跨年</p>
       <h1 class="rise d1">新年快乐</h1>
-      <p class="hero-sub rise d2">把祝福写进别人的跨年烟花，为它充能；<br>跨年钟声响起时，一起绽放给所有人看。</p>
+      <p class="hero-sub rise d2">点亮属于你的那朵跨年烟花，把专属链接发给朋友；<br>他们把祝福充能进去，到绽放时间一起亮出来。</p>
 
       <div class="count glass rise d3" id="countCard">
         <span class="count-label" id="countLabel">距离 2027 元旦</span>
@@ -124,7 +124,7 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/><circle cx="12" cy="12" r="2.2"/></svg>
           </span>
           <h3>跨年烟花</h3>
-          <p>写上名字点亮自己的跨年烟花，也给别人的烟花充能——写一句祝福封进去。2027 年 0 点，所有烟花一起绽放，把里面的祝福全部亮出来。</p>
+          <p>点亮一朵自己的跨年烟花，起个名字、封进一句愿望，把专属链接发给朋友——他们打开链接就能充能，写一句祝福放进去。不用口令，到绽放时间一起亮出来。</p>
           <span class="go">去点亮一朵烟花</span>
         </a>
         <a class="fcard glass reveal" href="letters">
@@ -139,20 +139,6 @@
     </div>
   </section>
 
-  <section class="section">
-    <div class="wrap">
-      <div class="section-hd reveal">
-        <div>
-          <h2 id="latestTitle">正在充能的跨年烟花</h2>
-          <p class="muted" id="latestSub">跨年 0 点之前，愿望和祝福都封在烟花里；0 点之后一起绽放。</p>
-        </div>
-        <a class="btn ghost sm" href="fireworks">进入跨年烟花 →</a>
-      </div>
-      <div class="latest" id="latestFireworks">
-        <div class="empty">正在搬来今晚的烟花…</div>
-      </div>
-    </div>
-  </section>
 </main>
 
 <footer class="site-footer">
@@ -197,46 +183,9 @@
   // 统计
   NY.api.get('/api/stats').then(function (d) {
     $('#miniStats').innerHTML = '夜空里已有 <b>' + (d.fireworks || 0) + '</b> 朵跨年烟花 · 收到 <b>' + (d.charges || 0) +
-      '</b> 条充能祝福 · 封存 <b>' + (d.letters || 0) + '</b> 封时光信件';
+      '</b> 颗充能火花 · 封存 <b>' + (d.letters || 0) + '</b> 封时光信件';
   }).catch(function () {
     $('#miniStats').textContent = '今晚的夜空正在等第一朵烟花。';
-  });
-
-  // 跨年烟花（跨年前不展示正文，只展示名字与充能次数）
-  NY.api.get('/api/fireworks').then(function (d) {
-    var box = $('#latestFireworks');
-    var list = (d.fireworks || []).slice(-6).reverse();
-    var unlocked = !!d.unlocked;
-    if (unlocked) {
-      $('#latestTitle').textContent = '已经绽放的跨年烟花';
-      $('#latestSub').textContent = '跨年钟声已经敲响，所有愿望和祝福都公开了。';
-    }
-    if (!list.length) {
-      box.innerHTML = '<div class="empty">夜空还很安静。<br>要不要去点亮第一朵跨年烟花，让今晚从这里开始？</div>';
-      return;
-    }
-    box.innerHTML = list.map(function (w) {
-      var pal = PALETTE[(w.color | 0) % PALETTE.length];
-      var meta = '<span class="wd" style="--c:rgb(' + pal.main + ')"></span>' +
-        '<span>' + NY.esc(w.name) + '</span><span>·</span>' +
-        (unlocked
-          ? '<span>收到 ' + (w.chargeCount || 0) + ' 条祝福</span>'
-          : '<span>已充能 ' + (w.chargeCount || 0) + ' 次</span>') +
-        '<span>·</span><span>' + NY.esc(NY.fmtShort(w.createdAt)) + '</span>';
-      if (!unlocked) {
-        return '<div class="wish-card">' +
-          '<div class="txt">' + NY.esc(w.name) + ' 的跨年烟花</div>' +
-          '<div class="sealed-txt">愿望和祝福已封存，跨年 0 点绽放后可见</div>' +
-          '<div class="meta">' + meta + '</div>' +
-          '</div>';
-      }
-      return '<div class="wish-card">' +
-        '<div class="txt">' + NY.esc(w.wish || '') + '</div>' +
-        '<div class="meta">' + meta + '</div>' +
-        '</div>';
-    }).join('');
-  }).catch(function () {
-    $('#latestFireworks').innerHTML = '<div class="empty">暂时没能连上夜空，稍后刷新试试。</div>';
   });
 
   // 滚动显现
