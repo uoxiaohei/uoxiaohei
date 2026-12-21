@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>uoxiaohei 跨年小站 · 2027 新年快乐</title>
-<meta name="description" content="点亮属于自己的跨年烟花，把专属链接发给朋友，让他们把祝福充能进去；到绽放时间，所有祝福一起亮出来。uoxiaohei 的元旦跨年小站：跨年烟花、时光信箱。">
+<meta name="description" content="添加属于自己的跨年烟花，把专属链接发给朋友，让他们把祝福充能进去；到绽放时间，所有祝福一起亮出来。uoxiaohei 的元旦跨年小站：烟花秀、时光信箱。">
 <script src="api-bundle.js"></script>
 <script src="api-shim.js"></script>
 <link rel="stylesheet" href="ui.css">
@@ -78,7 +78,7 @@
     <a class="brand" href="./"><span class="dot"></span><b>uoxiaohei</b><small>跨年小站</small></a>
     <nav class="nav-links" aria-label="主导航">
       <a href="./" class="active">首页</a>
-      <a href="fireworks">跨年烟花</a>
+      <a href="fireworks">烟花秀</a>
       <a href="letters">时光信箱</a>
     </nav>
     <div class="nav-user" id="navUser"></div>
@@ -90,7 +90,7 @@
     <div class="hero-inner">
       <p class="eyebrow rise">2027 · 元旦跨年</p>
       <h1 class="rise d1">新年快乐</h1>
-      <p class="hero-sub rise d2">点亮属于你的那朵跨年烟花，把专属链接发给朋友；<br>他们把祝福充能进去，到绽放时间一起亮出来。</p>
+      <p class="hero-sub rise d2">添加属于你的那朵跨年烟花，把专属链接发给朋友；<br>他们把祝福充能进去，到绽放时间一起亮出来。</p>
 
       <div class="count glass rise d3" id="countCard">
         <span class="count-label" id="countLabel">距离 2027 元旦</span>
@@ -103,7 +103,7 @@
       </div>
 
       <div class="hero-cta rise d4">
-        <a class="btn primary" href="fireworks">去点亮跨年烟花</a>
+        <a class="btn primary" href="fireworks">添加烟花</a>
         <a class="btn ghost" href="letters">给明年的自己写信</a>
       </div>
       <p class="mini-stats rise d4" id="miniStats">正在数一数今晚的烟花…</p>
@@ -123,9 +123,9 @@
           <span class="ico" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/><circle cx="12" cy="12" r="2.2"/></svg>
           </span>
-          <h3>跨年烟花</h3>
-          <p>点亮一朵自己的跨年烟花，起个名字、封进一句愿望，把专属链接发给朋友——他们打开链接就能充能，写一句祝福放进去。不用口令，到绽放时间一起亮出来。</p>
-          <span class="go">去点亮一朵烟花</span>
+          <h3>烟花秀</h3>
+          <p>添加一朵自己的烟花，起个名字、封进一句愿望，把专属链接发给朋友——他们打开链接就能充能，写一句祝福放进去。不用口令，到绽放时间一起亮出来。</p>
+          <span class="go">添加烟花</span>
         </a>
         <a class="fcard glass reveal" href="letters">
           <span class="ico" aria-hidden="true">
@@ -144,7 +144,7 @@
 <footer class="site-footer">
   <span>© 2027 uoxiaohei 跨年小站 · 愿新年胜旧年</span>
   <span class="foot-links">
-    <a href="fireworks">跨年烟花</a>
+    <a href="fireworks">烟花秀</a>
     <a href="letters">时光信箱</a>
   </span>
 </footer>
@@ -182,7 +182,7 @@
 
   // 统计
   NY.api.get('/api/stats').then(function (d) {
-    $('#miniStats').innerHTML = '夜空里已有 <b>' + (d.fireworks || 0) + '</b> 朵跨年烟花 · 收到 <b>' + (d.charges || 0) +
+    $('#miniStats').innerHTML = '烟花秀里已有 <b>' + (d.fireworks || 0) + '</b> 朵烟花 · 收到 <b>' + (d.charges || 0) +
       '</b> 颗充能火花 · 封存 <b>' + (d.letters || 0) + '</b> 封时光信件';
   }).catch(function () {
     $('#miniStats').textContent = '今晚的夜空正在等第一朵烟花。';
