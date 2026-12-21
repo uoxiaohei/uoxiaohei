@@ -158,6 +158,11 @@
   function renderNavUser() {
     var box = $('#navUser');
     if (!box) return;
+    // 跨年烟花：不需要登录/口令，导航栏不显示任何账号/登录入口
+    if (document.body && document.body.getAttribute('data-page') === 'fireworks') {
+      box.innerHTML = '';
+      return;
+    }
     if (state.user) {
       var name = String(state.user.nickname || state.user.email || '我');
       var initial = name.slice(0, 1).toUpperCase();
