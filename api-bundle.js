@@ -623,7 +623,7 @@ async function route(req, url, path, method) {
     return json({ ok: true, firework: pubFirework(row, []) });
   }
 
-  // ---- 跨年烟花：点火者修改（绽放时间 / 愿望 / 名字 / 规则），仅限点亮它的设备或站长 ----
+  // ---- 跨年烟花：点火者修改（愿望 / 名字 / 规则），仅限点亮它的设备或站长；绽放时间锁定不可改 ----
   if (method === 'POST' && path === '/api/fireworks/update') {
     let obj = {};
     try { obj = await req.json(); } catch { }
@@ -636,9 +636,7 @@ async function route(req, url, path, method) {
     const ownerView = !!(hit.guestId && hit.guestId === clientId());
     if (!adm && !ownerView) return json({ ok: false, error: '只有在点亮这朵烟花的设备上才能修改它' }, 403);
     if (obj.unlockAt != null) {
-      const u = String(obj.unlockAt).trim();
-      if (!TIME_RE.test(u) || isNaN(parseBeijingMs(u))) return json({ ok: false, error: '绽放时间格式不对' }, 400);
-      hit.unlockAt = u;
+      return json({ ok: false, error: '绽放时间一经设定就不能修改' }, 403);
     }
     if (obj.wish != null) {
       const w = cleanText(obj.wish);
