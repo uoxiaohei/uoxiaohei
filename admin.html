@@ -132,9 +132,9 @@
     var d = DATA, st = d.stats;
     var recent = [];
     (d.fireworks || []).forEach(function (f) {
-      recent.push({ t: f.createdAt, tag: '烟花愿望', text: f.name + '：' + (f.wish || ''), who: '跨年烟花' });
+      recent.push({ t: f.createdAt, tag: '烟花愿望', text: '「' + f.name + '」：' + (f.wish || ''), who: '点火者 ' + (f.owner || '—') });
       (f.charges || []).forEach(function (c) {
-        recent.push({ t: c.createdAt, tag: '充能祝福', text: c.text, who: c.name + ' 为 ' + f.name + ' 充能' });
+        recent.push({ t: c.createdAt, tag: '充能祝福', text: c.text, who: c.name + ' 为「' + f.name + '」充能' });
       });
     });
     (d.letters || []).forEach(function (l) { recent.push({ t: l.createdAt, tag: '时光信件', text: l.text, who: l.nickname || l.email }); });
@@ -160,22 +160,27 @@
     if (!list.length) return '<div class="empty">还没有人点亮跨年烟花。</div>';
     return '<div class="items">' + list.map(function (f, i) {
       var cs = f.charges || [];
-      var meta = '<span class="chip ' + (DATA.unlocked ? 'mint' : 'gold') + '">' + (DATA.unlocked ? '已绽放' : '封存中') + '</span>' +
-        '<span>' + esc(f.name || '匿名') + '</span><span>·</span><span>' + esc(fmt(f.createdAt)) + '</span>' +
-        '<span>·</span><span>能量 ' + cs.length + '</span>';
+      var rules = f.rules || {};
+      var meta = '<span class="chip ' + (f.unlocked ? 'mint' : 'gold') + '">' + (f.unlocked ? '已绽放' : '封存中') + '</span>' +
+        '<span>点火者 ' + esc(f.owner || '—') + '</span><span>·</span><span>点亮于 ' + esc(fmt(f.createdAt)) + '</span>' +
+        '<span>·</span><span>绽放时间 ' + esc(fmt(f.unlockAt)) + '</span>' +
+        '<span>·</span><span>火花 ' + cs.length + ' 颗</span>' +
+        '<span>·</span><span>' + (rules.visibility === 'owner' ? '仅点火者可见' : '绽放后公开') +
+        (rules.anon === false ? ' · 禁止匿名' : '') + (rules.hideNames ? ' · 绽放前隐藏署名' : '') + '</span>';
       var chargesHtml = cs.length ? '<div style="margin-top:10px;display:flex;flex-direction:column;gap:7px">' + cs.map(function (c) {
         return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid var(--line2)">' +
           '<div style="flex:1;min-width:0"><div style="font-size:13px;line-height:1.65;color:#e6edff;word-break:break-word">' + esc(c.text) + '</div>' +
-          '<div style="margin-top:4px;font-size:11.5px;color:var(--dim)">—— ' + esc(c.name) + ' · ' + esc(fmt(c.createdAt)) + '</div></div>' +
+          '<div style="margin-top:4px;font-size:11.5px;color:var(--dim)">—— ' + esc(c.name || '匿名') + ' · ' + esc(fmt(c.createdAt)) + '</div></div>' +
           '<button class="del" type="button" data-kind="charge" data-id="' + esc(c.id) + '">删</button></div>';
       }).join('') + '</div>' : '';
       return '<div class="it">' +
         '<div class="idx">' + (list.length - i) + '</div>' +
         '<div class="body">' +
-          '<div class="txt">' + esc(f.wish || '') + '</div>' +
+          '<div class="txt"><b style="color:var(--gold2)">' + esc(f.name || '未命名烟花') + '</b></div>' +
+          '<div class="txt" style="margin-top:6px;font-size:13.5px;color:#dfe7fb">封存的愿望：' + esc(f.wish || '') + '</div>' +
           '<div class="meta">' + meta + '</div>' + chargesHtml +
         '</div>' +
-        '<button class="del" type="button" data-kind="firework" data-id="' + esc(f.id) + '" data-confirm="删除这朵跨年烟花？它收到的 ' + cs.length + ' 条充能祝福也会一起删除。">删除</button>' +
+        '<button class="del" type="button" data-kind="firework" data-id="' + esc(f.id) + '" data-confirm="删除这朵跨年烟花？它收到的 ' + cs.length + ' 颗充能火花也会一起删除。">删除</button>' +
       '</div>';
     }).join('') + '</div>';
   }
