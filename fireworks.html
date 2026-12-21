@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>跨年烟花 · uoxiaohei 跨年小站</title>
+<meta name="description" content="写下名字点亮跨年烟花，给别人的烟花充能写祝福；2027 年 0 点，所有烟花一起绽放。">
+<script src="api-bundle.js"></script>
+<script src="api-shim.js"></script>
+<link rel="stylesheet" href="ui.css">
+<style>
+  html,body{min-height:100%}
+  #fwCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;cursor:crosshair}
+  .fw-labels{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+  .fw-label{
+    position:absolute;transform:translate(-50%,-50%);max-width:min(300px,74vw);text-align:center;
+    padding:8px 14px;border-radius:14px;background:rgba(6,10,24,.46);border:1px solid rgba(255,255,255,.13);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 10px 30px -14px rgba(0,0,0,.8);animation:fwLab 3.8s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .fw-label.clickable{pointer-events:auto;cursor:pointer;border-color:rgba(247,213,144,.42)}
+  .fw-label.clickable:hover{background:rgba(24,32,60,.72)}
+  .fw-label .t{display:block;font-size:clamp(13px,1.4vw,15.5px);line-height:1.55;color:#fff;letter-spacing:.04em;word-break:break-word;
+    text-shadow:0 2px 18px rgba(247,213,144,.4)}
+  .fw-label em{display:block;margin-top:3px;font-style:normal;font-size:11px;letter-spacing:.08em;color:var(--gold2);opacity:.88}
+  @keyframes fwLab{
+    0%{opacity:0;transform:translate(-50%,-42%) scale(.92)}
+    10%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+    78%{opacity:1;transform:translate(-50%,-53%) scale(1)}
+    100%{opacity:0;transform:translate(-50%,-62%) scale(.98)}
+  }
+
+  .fw-layout{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:24px 22px 0;display:grid;grid-template-columns:minmax(300px,392px) 1fr;gap:18px;align-items:start;pointer-events:none}
+  .fw-layout .glass{pointer-events:auto}
+  .fw-left{position:sticky;top:calc(var(--nav-h) + 18px);display:flex;flex-direction:column;gap:16px}
+  .fw-intro{padding:26px 24px 22px}
+  .fw-intro h1{margin:8px 0 10px;font-size:clamp(28px,3.4vw,38px);font-weight:700;letter-spacing:.1em}
+  .fw-intro p{margin:0;color:var(--sub);font-size:13.5px;line-height:1.85}
+  .fw-cd{margin-top:14px;padding:10px 14px;border-radius:14px;background:rgba(247,213,144,.08);border:1px solid rgba(247,213,144,.24);font-size:12.5px;color:var(--sub);line-height:1.8;letter-spacing:.02em}
+  .fw-cd b{color:var(--gold2);font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
+  .fw-cd.arrived{color:var(--gold2);border-color:rgba(247,213,144,.45)}
+  .fw-form{padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px}
+  .fw-form .top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--sub);letter-spacing:.06em}
+  .fw-form .hint,.fw-side-hd .hint{font-size:11.5px;color:var(--dim);letter-spacing:.03em}
+  .fw-form textarea{min-height:86px}
+  .fw-form .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .fw-form .acts-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px}
+
+  .fw-side{display:flex;flex-direction:column;max-height:calc(100vh - var(--nav-h) - 44px);min-height:220px;overflow:hidden}
+  .fw-side-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 20px 14px;border-bottom:1px solid var(--line2)}
+  .fw-side-hd h2{margin:0;font-size:15.5px;letter-spacing:.1em;font-weight:700}
+  .fw-list{overflow:auto;padding:12px 12px 14px;display:flex;flex-direction:column;gap:10px;flex:1}
+  .fw-item{display:flex;gap:11px;align-items:flex-start;padding:13px 13px 12px;border-radius:15px;background:rgba(255,255,255,.04);border:1px solid var(--line2);transition:background .2s,border-color .2s}
+  .fw-item:hover{background:rgba(255,255,255,.062);border-color:var(--line)}
+  .fw-item.mine{border-color:rgba(247,213,144,.28)}
+  .fw-item .dot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:0 0 auto;background:var(--c,#f7d590);box-shadow:0 0 12px var(--c,#f7d590)}
+  .fw-item .body{flex:1;min-width:0}
+  .fw-title{font-size:14px;line-height:1.6;color:#f2f6ff;word-break:break-word}
+  .fw-title b{font-weight:700;color:var(--gold2);letter-spacing:.03em}
+  .fw-title .chip{margin-left:6px;vertical-align:1px}
+  .fw-item .txt{margin-top:4px;font-size:13.5px;line-height:1.7;color:#dfe7fb;word-break:break-word}
+  .sealed{margin-top:6px;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);letter-spacing:.03em}
+  .sealed::before{content:"";width:11px;height:11px;flex:0 0 auto;background:currentColor;
+    -webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'><rect x='5' y='11' width='14' height='10' rx='2'/><path d='M8 11V8a4 4 0 0 1 8 0v3'/></svg>") center/contain no-repeat;
+    mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'><rect x='5' y='11' width='14' height='10' rx='2'/><path d='M8 11V8a4 4 0 0 1 8 0v3'/></svg>") center/contain no-repeat}
+  .energy{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:var(--sub)}
+  .energy .bar{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;max-width:130px}
+  .energy .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold2),var(--gold),rgba(255,160,110,.95));box-shadow:0 0 12px rgba(247,213,144,.55);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .energy .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+  .fw-item .meta{margin-top:5px;font-size:11.5px;color:var(--dim);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .fw-item .acts{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+  .ibtn{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--sub);font-size:11.5px;padding:5px 10px;border-radius:999px;cursor:pointer;transition:all .2s;white-space:nowrap;font-family:inherit}
+  .ibtn:hover{color:var(--gold2);border-color:rgba(247,213,144,.4);background:rgba(247,213,144,.08)}
+  .ibtn.charge{color:#231a06;font-weight:700;border-color:transparent;background:linear-gradient(135deg,var(--gold2),var(--gold))}
+  .ibtn.charge:hover{color:#231a06;filter:brightness(1.06)}
+  .ibtn.danger:hover{color:#ffb2b2;border-color:rgba(255,140,140,.45);background:rgba(255,120,120,.08)}
+  .ibtn[disabled]{opacity:.5;cursor:not-allowed}
+  .fw-list .empty{margin:8px}
+
+  /* 弹窗 */
+  .modal-kicker{margin:0 0 6px;font-family:var(--serif);font-size:11px;letter-spacing:.3em;color:var(--gold);text-transform:uppercase}
+  .modal-title{margin:0 0 6px;font-size:20px;font-weight:700;letter-spacing:.06em;line-height:1.45;word-break:break-word}
+  .modal-sub{margin:0 0 16px;color:var(--sub);font-size:12.5px;line-height:1.75}
+  .bless-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .bless-head em{font-style:normal;font-size:12.5px;color:var(--sub);letter-spacing:.08em}
+  .bless-head em:last-child{color:var(--dim);font-size:12px}
+  .charge-modal .textarea{min-height:96px}
+  .reveal-card{width:min(460px,100%)}
+  .reveal-wish{padding:14px 16px;border-radius:16px;background:rgba(247,213,144,.08);border:1px solid rgba(247,213,144,.28);margin-bottom:14px}
+  .reveal-wish .lbl{font-size:11.5px;letter-spacing:.12em;color:var(--gold2);opacity:.85;margin-bottom:6px}
+  .reveal-wish .val{font-size:15px;line-height:1.8;color:#fff5e0;word-break:break-word;white-space:pre-wrap}
+  .reveal-wish .by{margin-top:8px;font-size:11.5px;color:var(--sub);text-align:right}
+  .reveal-list{display:flex;flex-direction:column;gap:9px;max-height:38vh;overflow:auto;padding-right:2px}
+  .reveal-charge{padding:11px 13px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid var(--line2)}
+  .reveal-charge .val{font-size:13.5px;line-height:1.72;color:#e9efff;word-break:break-word;white-space:pre-wrap}
+  .reveal-charge .by{margin-top:6px;font-size:11.5px;color:var(--dim);display:flex;justify-content:space-between;gap:8px}
+  .reveal-empty{margin:0;padding:14px;border-radius:14px;border:1px dashed var(--line2);color:var(--dim);font-size:12.5px;line-height:1.8;text-align:center}
+
+  @media (max-width:860px){
+    .fw-layout{grid-template-columns:1fr;padding:14px 14px 0;gap:14px}
+    .fw-left{position:static}
+    .fw-intro{padding:20px 18px 18px}
+    .fw-side{max-height:58vh}
+  }
+</style>
+</head>
+<body data-page="fireworks">
+<canvas id="fwCanvas" aria-hidden="true"></canvas>
+<div class="fw-labels" id="fwLabels" aria-hidden="true"></div>
+
+<header class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="./"><span class="dot"></span><b>uoxiaohei</b><small>跨年小站</small></a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="./">首页</a>
+      <a href="fireworks" class="active">跨年烟花</a>
+      <a href="letters">时光信箱</a>
+    </nav>
+    <div class="nav-user" id="navUser"></div>
+  </div>
+</header>
+
+<main class="fw-layout">
+  <div class="fw-left">
+    <section class="glass fw-intro">
+      <p class="eyebrow">New Year Fireworks</p>
+      <h1>跨年烟花</h1>
+      <p>写下名字和一句愿望，点亮属于你的那朵跨年烟花；也可以把祝福写进别人的烟花，为它充能。<br>2027 年 1 月 1 日 0 点，所有烟花会一起升空，把封在里面的愿望和祝福全部绽放出来。</p>
+      <div class="fw-cd" id="fwCd">正在数着跨年的钟声…</div>
+    </section>
+
+    <section class="glass fw-form">
+      <div class="top"><span>点亮我的跨年烟花</span><span class="hint">不用登录，写名字就行</span></div>
+      <label class="field"><span>我的名字</span>
+        <input class="input" id="fwName" maxlength="12" placeholder="最多 12 个字" autocomplete="nickname">
+      </label>
+      <div class="top"><span>封进烟花里的跨年愿望</span><span id="fwWishCount">0 / 60</span></div>
+      <textarea class="textarea" id="fwWish" maxlength="60" placeholder="比如：新的一年，家人平安，万事顺意"></textarea>
+      <div class="form-err" id="fwErr"></div>
+      <div class="acts-row">
+        <span class="hint">愿望会先封存，跨年那一刻才公开</span>
+        <button class="btn primary sm" id="fwSubmit" type="button" style="padding:10px 22px;font-size:14px">点亮烟花</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="glass fw-side" aria-label="夜空里的跨年烟花">
+    <div class="fw-side-hd">
+      <h2 id="fwListTitle">等待充能的烟花</h2>
+      <span class="hint" id="fwTotal">—</span>
+    </div>
+    <div class="fw-list" id="fwList">
+      <div class="empty">正在点亮夜空…</div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" style="position:relative;z-index:2">
+  <span>© 2027 uoxiaohei 跨年小站</span>
+  <span class="foot-links">
+    <a href="./">首页</a>
+    <a href="fireworks">跨年烟花</a>
+    <a href="letters">时光信箱</a>
+  </span>
+</footer>
+
+<!-- 充能弹窗 -->
+<div class="ny-modal" id="chargeModal" hidden>
+  <div class="ny-card charge-modal" role="dialog" aria-modal="true" aria-labelledby="chargeTitle">
+    <button class="ny-close" type="button" data-close="chargeModal" aria-label="关闭">✕</button>
+    <p class="modal-kicker">Charge</p>
+    <h2 class="modal-title" id="chargeTitle">为烟花充能</h2>
+    <p class="modal-sub" id="chargeSub">写一句祝福，点亮它的能量。</p>
+    <div class="auth-form">
+      <label class="field"><span>我的名字</span>
+        <input class="input" id="chargeName" maxlength="12" placeholder="最多 12 个字" autocomplete="nickname">
+      </label>
+      <label class="field"><span class="bless-head"><em>我的祝福</em><em id="chargeCountTxt">0 / 80</em></span>
+        <textarea class="textarea" id="chargeText" maxlength="80" placeholder="比如：愿你的新的一年，所愿皆所得"></textarea>
+      </label>
+      <div class="form-err" id="chargeErr"></div>
+      <button class="btn primary block" id="chargeSubmit" type="button">为它充能 +1</button>
+    </div>
+    <p class="auth-foot">祝福会封存在烟花里，跨年后随烟花一起公开</p>
+  </div>
+</div>
+
+<!-- 绽放后查看祝福 -->
+<div class="ny-modal" id="revealModal" hidden>
+  <div class="ny-card reveal-card" role="dialog" aria-modal="true" aria-labelledby="revealTitle">
+    <button class="ny-close" type="button" data-close="revealModal" aria-label="关闭">✕</button>
+    <p class="modal-kicker">Bloomed</p>
+    <h2 class="modal-title" id="revealTitle">跨年烟花</h2>
+    <p class="modal-sub" id="revealSub"></p>
+    <div class="reveal-wish">
+      <div class="lbl">封在烟花里的跨年愿望</div>
+      <div class="val" id="revealWish"></div>
+      <div class="by" id="revealBy"></div>
+    </div>
+    <div class="reveal-list" id="revealList"></div>
+  </div>
+</div>
+
+<script src="ui.js"></script>
+<script src="fireworks.js"></script>
+<script>
+(function () {
+  'use strict';
+  var NY = window.NY, $ = NY.$, esc = NY.esc;
+  var PALETTE = window.NYFireworks.PALETTE;
+
+  var state = { list: [], unlocked: false, charges: 0, loaded: false };
+  var pendingId = '';
+  var lastLaunch = 0;
+  var playIdx = 0;
+  var lastSyncCheck = 0;
+
+  var labels = $('#fwLabels');
+  var canvas = $('#fwCanvas');
+
+  var fw = window.NYFireworks.create(canvas, {
+    ambient: false, intensity: 0.62, maxParticles: 1700,
+    onBurst: function (meta, xr, yr) {
+      if (meta && meta.name) showLabel(meta, xr, yr);
+    }
+  });
+
+  function palOf(w) { return PALETTE[((w.color | 0) % PALETTE.length + PALETTE.length) % PALETTE.length]; }
+  function saveName(n) { try { if (n) localStorage.setItem('ny_fw_name', n); } catch (e) { } }
+  function lastName() { try { return localStorage.getItem('ny_fw_name') || ''; } catch (e) { return ''; } }
+  function byId(id) { for (var i = 0; i < state.list.length; i++) if (state.list[i].id === id) return state.list[i]; return null; }
+
+  // ---------- 爆点标签 ----------
+  function showLabel(meta, xr, yr) {
+    if (!labels || labels.children.length >= 4) return;
+    var el = document.createElement('div');
+    el.className = 'fw-label' + (meta.clickable ? ' clickable' : '');
+    el.style.left = (Math.max(0.16, Math.min(0.84, xr)) * 100) + '%';
+    el.style.top = (Math.max(0.13, Math.min(0.78, yr)) * 100) + '%';
+    var sub = meta.sub || '';
+    el.innerHTML = '<span class="t">' + esc(meta.name) + ' 的跨年烟花</span>' + (sub ? '<em>' + esc(sub) + '</em>' : '');
+    if (meta.clickable) {
+      el.setAttribute('data-reveal', meta.id);
+      el.setAttribute('role', 'button');
+      el.title = '点开读里面的祝福';
+    }
+    labels.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3800);
+  }
+
+  function launchAt(w, opts) {
+    if (!w) return;
+    opts = opts || {};
+    lastLaunch = Date.now();
+    var sealed = !state.unlocked;
+    var meta = {
+      id: w.id, name: w.name,
+      chargeCount: w.chargeCount,
+      sub: sealed ? ('已充能 ' + w.chargeCount + ' 次 · 跨年 0 点绽放') : ('已绽放 · ' + w.chargeCount + ' 条祝福 · 点击读一读'),
+      clickable: !sealed
+    };
+    fw.launch((w.x || 50) / 100, (w.y || 30) / 100, w.color | 0, meta);
+  }
+
+  // ---------- 倒计时 ----------
+  function renderCountdown() {
+    var box = $('#fwCd');
+    if (!box) return;
+    var t = NY.newYearText();
+    if (t.arrived || state.unlocked) {
+      box.classList.add('arrived');
+      box.innerHTML = '跨年钟声已经敲响 · 所有烟花正在绽放';
+      return;
+    }
+    box.classList.remove('arrived');
+    box.innerHTML = '距离跨年烟花绽放还有 <b>' + t.d + '</b> 天 <b>' + t.h + '</b> 时 <b>' + t.m + '</b> 分 <b>' + t.s + '</b> 秒';
+  }
+
+  // ---------- 列表渲染 ----------
+  function energyPct(n) { return Math.min(100, Math.max(6, (n || 0) * 10)); }
+
+  function renderList() {
+    var box = $('#fwList');
+    var list = state.list.slice().reverse().slice(0, 120);
+    var sealed = !state.unlocked;
+    $('#fwListTitle').textContent = sealed ? '等待充能的烟花' : '已绽放的烟花';
+    $('#fwTotal').textContent = state.list.length
+      ? (state.list.length + ' 朵 · ' + state.charges + ' 条祝福' + (sealed ? '（跨年后公开）' : '已公开'))
+      : (sealed ? '等待第一朵烟花' : '还没有烟花');
+    if (!list.length) {
+      box.innerHTML = sealed
+        ? '<div class="empty">夜空还很安静。<br>写下你的名字和愿望，点亮第一朵跨年烟花吧。</div>'
+        : '<div class="empty">夜空还很安静。<br>点亮一朵跨年烟花，把愿望留在这里。</div>';
+      return;
+    }
+    if (sealed) {
+      box.innerHTML = list.map(function (w) {
+        var pal = palOf(w);
+        var who = (w.chargers || []).slice(-3).join('、');
+        return '<div class="fw-item' + (w.mine ? ' mine' : '') + '">' +
+          '<span class="dot" style="--c:rgb(' + pal.main + ')"></span>' +
+          '<div class="body">' +
+            '<div class="fw-title"><b>' + esc(w.name) + '</b> 的跨年烟花' + (w.mine ? '<span class="chip gold">我点亮的</span>' : '') + '</div>' +
+            '<div class="sealed">愿望已封存 · 跨年 0 点绽放后可见</div>' +
+            '<div class="energy"><div class="bar"><i style="width:' + energyPct(w.chargeCount) + '%"></i></div>' +
+              '<span>能量 ' + (w.chargeCount || 0) + '</span>' +
+              '<span class="who">' + (who ? (esc(who) + (w.chargeCount > 3 ? ' 等 ' + w.chargeCount + ' 人' : '') + ' 充能') : '还没有人充能') + '</span></div>' +
+            '<div class="meta"><span>点亮于 ' + esc(NY.fmtShort(w.createdAt)) + '</span></div>' +
+          '</div>' +
+          '<div class="acts">' +
+            '<button class="ibtn charge" type="button" data-charge="' + esc(w.id) + '">充能 +1</button>' +
+            '<button class="ibtn" type="button" data-peek="' + esc(w.id) + '">预览</button>' +
+            (w.mine ? '<button class="ibtn danger" type="button" data-del="' + esc(w.id) + '">收起</button>' : '') +
+          '</div>' +
+        '</div>';
+      }).join('');
+      return;
+    }
+    box.innerHTML = list.map(function (w) {
+      var pal = palOf(w);
+      return '<div class="fw-item">' +
+        '<span class="dot" style="--c:rgb(' + pal.main + ')"></span>' +
+        '<div class="body">' +
+          '<div class="fw-title"><b>' + esc(w.name) + '</b> 的跨年烟花<span class="chip mint">已绽放</span></div>' +
+          '<div class="txt">' + esc(w.wish || '') + '</div>' +
+          '<div class="meta"><span>收到 ' + (w.chargeCount || 0) + ' 条充能祝福</span><span>·</span><span>点亮于 ' + esc(NY.fmtShort(w.createdAt)) + '</span></div>' +
+        '</div>' +
+        '<div class="acts">' +
+          '<button class="ibtn charge" type="button" data-reveal="' + esc(w.id) + '">读祝福</button>' +
+          (w.mine ? '<button class="ibtn danger" type="button" data-del="' + esc(w.id) + '">收起</button>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  // ---------- 数据 ----------
+  function applyData(d) {
+    var wasUnlocked = state.unlocked;
+    state.list = d.fireworks || [];
+    state.unlocked = !!d.unlocked;
+    state.charges = Number(d.charges) || 0;
+    state.loaded = true;
+    renderList();
+    renderCountdown();
+    if (state.unlocked && !wasUnlocked) startBloom();
+  }
+
+  function load() {
+    lastSyncCheck = Date.now();
+    return NY.api.get('/api/fireworks').then(applyData).catch(function () {
+      if (!state.loaded) {
+        $('#fwList').innerHTML = '<div class="empty">暂时没能连上夜空，稍后会自动重试。</div>';
+      }
+    });
+  }
+
+  // ---------- 绽放模式 ----------
+  function startBloom() {
+    fw.setIntensity(0.5);
+    fw.setAmbient(true);
+    if (!state.list.length) return;
+    playIdx = 0;
+    setTimeout(function () { if (!document.hidden) launchAt(state.list[0]); }, 700);
+    setTimeout(function () { if (!document.hidden && state.list[1]) launchAt(state.list[1]); }, 2300);
+  }
+
+  // 绽放后：轮流让每朵烟花升空（每朵都带着自己的祝福）
+  setInterval(function () {
+    if (!state.unlocked || document.hidden || !state.list.length) return;
+    if (Date.now() - lastLaunch < 1900) return;
+    playIdx = (playIdx + 1) % state.list.length;
+    launchAt(state.list[playIdx]);
+  }, 2400);
+
+  // 每一秒刷新倒计时；跨年那一刻到了就立刻同步一次
+  setInterval(function () {
+    renderCountdown();
+    if (!state.unlocked && NY.newYearText().arrived && Date.now() - lastSyncCheck > 10000) load();
+  }, 1000);
+
+  // 定时同步别人的烟花与充能
+  setInterval(function () {
+    if (document.hidden) return;
+    if ($('#chargeModal') && !$('#chargeModal').hidden) return;
+    load();
+  }, 15000);
+
+  // ---------- 点亮烟花 ----------
+  async function submitFirework() {
+    var nameEl = $('#fwName'), wishEl = $('#fwWish'), errEl = $('#fwErr'), btn = $('#fwSubmit');
+    var name = nameEl.value.trim(), wish = wishEl.value.trim();
+    errEl.textContent = '';
+    if (!name) { errEl.textContent = '先写上你的名字吧'; nameEl.focus(); return; }
+    if (name.length > 12) { errEl.textContent = '名字最多 12 个字'; nameEl.focus(); return; }
+    if (!wish) { errEl.textContent = '写一句跨年愿望，封进烟花里吧'; wishEl.focus(); return; }
+    if (wish.length > 60) { errEl.textContent = '愿望最多 60 个字'; return; }
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = '正在点亮…';
+    try {
+      var d = await NY.api.post('/api/fireworks', { name: name, wish: wish });
+      saveName(name);
+      var w = d.firework;
+      state.list.push(w);
+      state.unlocked = !!d.unlocked;
+      renderList();
+      launchAt(w);
+      wishEl.value = '';
+      $('#fwWishCount').textContent = '0 / 60';
+      NY.toast('「' + w.name + '」的跨年烟花已点亮', 'ok');
+    } catch (e) {
+      errEl.textContent = e.message || '点亮失败，请稍后再试';
+    } finally {
+      btn.disabled = false; btn.textContent = '点亮烟花';
+    }
+  }
+
+  // ---------- 充能弹窗 ----------
+  function openCharge(id) {
+    var w = byId(id);
+    if (!w) return;
+    pendingId = id;
+    $('#chargeTitle').textContent = '为「' + w.name + '」的烟花充能';
+    $('#chargeSub').textContent = '写一句祝福封进这朵烟花，为它充能（已有 ' + (w.chargeCount || 0) + ' 次充能）。跨年后它会带着这些祝福一起绽放。';
+    var nameEl = $('#chargeName'), textEl = $('#chargeText');
+    if (!nameEl.value) nameEl.value = lastName();
+    textEl.value = '';
+    $('#chargeCountTxt').textContent = '0 / 80';
+    $('#chargeErr').textContent = '';
+    $('#chargeModal').hidden = false;
+    document.body.classList.add('no-scroll');
+    setTimeout(function () { (nameEl.value ? textEl : nameEl).focus(); }, 60);
+  }
+
+  function closeModal(id) {
+    $('#' + id).hidden = true;
+    if ($('#chargeModal').hidden && $('#revealModal').hidden) document.body.classList.remove('no-scroll');
+  }
+
+  async function submitCharge() {
+    var nameEl = $('#chargeName'), textEl = $('#chargeText'), errEl = $('#chargeErr'), btn = $('#chargeSubmit');
+    var name = nameEl.value.trim(), text = textEl.value.trim();
+    errEl.textContent = '';
+    if (!name) { errEl.textContent = '写上你的名字吧'; nameEl.focus(); return; }
+    if (name.length > 12) { errEl.textContent = '名字最多 12 个字'; nameEl.focus(); return; }
+    if (!text) { errEl.textContent = '写一句祝福，为TA的烟花充能'; textEl.focus(); return; }
+    if (text.length > 80) { errEl.textContent = '祝福最多 80 个字'; return; }
+    if (!pendingId) { errEl.textContent = '没有找到要充能的烟花'; return; }
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = '正在充能…';
+    try {
+      var d = await NY.api.post('/api/fireworks/charge', { id: pendingId, name: name, text: text });
+      saveName(name);
+      var w = byId(pendingId);
+      if (w) {
+        w.chargeCount = d.chargeCount;
+        if (d.unlocked) { load(); } else {
+          w.chargers = (w.chargers || []).concat([name]).slice(-5);
+        }
+      }
+      state.charges += 1;
+      renderList();
+      closeModal('chargeModal');
+      NY.toast('已为「' + (w ? w.name : '') + '」的烟花充能 +1', 'ok');
+      if (w) launchAt(w);
+    } catch (e) {
+      errEl.textContent = e.message || '充能失败，请稍后再试';
+      if (e.status === 404) load();
+    } finally {
+      btn.disabled = false; btn.textContent = '为它充能 +1';
+    }
+  }
+
+  // ---------- 绽放后读祝福 ----------
+  function openReveal(id) {
+    var w = byId(id);
+    if (!w || !state.unlocked) return;
+    $('#revealTitle').textContent = '「' + w.name + '」的跨年烟花';
+    $('#revealSub').textContent = '点亮于 ' + NY.fmtShort(w.createdAt) + ' · 收到 ' + (w.chargeCount || 0) + ' 条充能祝福';
+    $('#revealWish').textContent = w.wish || '';
+    $('#revealBy').textContent = '—— ' + w.name;
+    var cs = w.charges || [];
+    $('#revealList').innerHTML = cs.length
+      ? cs.map(function (c) {
+          return '<div class="reveal-charge">' +
+            '<div class="val">' + esc(c.text) + '</div>' +
+            '<div class="by"><span>—— ' + esc(c.name) + '</span><span>' + esc(NY.fmtShort(c.createdAt)) + '</span></div>' +
+          '</div>';
+        }).join('')
+      : '<p class="reveal-empty">还没有人为它充能，你是第一个读到它的人。</p>';
+    $('#revealModal').hidden = false;
+    document.body.classList.add('no-scroll');
+  }
+
+  // ---------- 事件 ----------
+  document.addEventListener('click', async function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    if (t.closest('#fwSubmit')) { submitFirework(); return; }
+    if (t.closest('#chargeSubmit')) { submitCharge(); return; }
+
+    var closer = t.closest('[data-close]');
+    if (closer) { closeModal(closer.getAttribute('data-close')); return; }
+    if (t.classList && t.classList.contains('ny-modal')) { closeModal(t.id); return; }
+
+    var ch = t.closest('[data-charge]');
+    if (ch) { openCharge(ch.getAttribute('data-charge')); return; }
+
+    var pv = t.closest('[data-peek]');
+    if (pv) {
+      var pw = byId(pv.getAttribute('data-peek'));
+      if (pw) launchAt(pw);
+      return;
+    }
+
+    var rv = t.closest('[data-reveal]');
+    if (rv) { openReveal(rv.getAttribute('data-reveal')); return; }
+
+    var dl = t.closest('[data-del]');
+    if (dl) {
+      var did = dl.getAttribute('data-del');
+      if (!confirm('确定收起这朵跨年烟花吗？里面的祝福也会一起消失。')) return;
+      dl.disabled = true;
+      try {
+        await NY.api.post('/api/fireworks/delete', { id: did });
+        state.list = state.list.filter(function (x) { return x.id !== did; });
+        renderList();
+        NY.toast('已收起这朵烟花', 'ok');
+      } catch (err) {
+        dl.disabled = false;
+        NY.toast(err.message || '收起失败', 'err');
+      }
+    }
+  });
+
+  canvas.addEventListener('click', function (e) {
+    fw.burstAt(e.clientX / window.innerWidth, e.clientY / window.innerHeight, null, null);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if ($('#revealModal') && !$('#revealModal').hidden) closeModal('revealModal');
+      else if ($('#chargeModal') && !$('#chargeModal').hidden) closeModal('chargeModal');
+    }
+  });
+
+  $('#fwWish').addEventListener('input', function () {
+    $('#fwWishCount').textContent = this.value.length + ' / 60';
+    $('#fwErr').textContent = '';
+  });
+  $('#fwName').addEventListener('input', function () { $('#fwErr').textContent = ''; });
+  $('#chargeText').addEventListener('input', function () {
+    $('#chargeCountTxt').textContent = this.value.length + ' / 80';
+    $('#chargeErr').textContent = '';
+  });
+  $('#chargeName').addEventListener('input', function () { $('#chargeErr').textContent = ''; });
+
+  $('#fwWish').addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submitFirework(); }
+  });
+  $('#chargeText').addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submitCharge(); }
+  });
+
+  // 记住上次写的名字，下次打开直接带出
+  var savedName = lastName();
+  if (savedName) { $('#fwName').value = savedName; $('#chargeName').value = savedName; }
+
+  renderCountdown();
+  load();
+})();
+</script>
+</body>
+</html>
