@@ -225,7 +225,10 @@ const NEW_YEAR_MS = Date.UTC(2027, 0, 1) - 8 * 3600 * 1000;
 const DEFAULT_UNLOCK_AT = '2027-01-01T00:00';
 const NAME_MAX = 12, FW_NAME_MAX = 16, WISH_MAX = 200, CHARGE_MAX = 200;
 const FW_PER_GUEST = 8, FW_TOTAL_MAX = 400, CHARGE_PER_FW_MAX = 80, CHARGE_PER_GUEST_FW = 5;
-const CHARGE_TYPES = ['star', 'ember', 'ring', 'heart', 'trail'];
+const CHARGE_TYPES = ['star', 'ember', 'ring', 'heart', 'trail', 'snow', 'flower', 'bolt', 'crown'];
+const TONE_COUNT = 3;
+const FW_SHAPES = ['mixed', 'ring', 'chrys', 'willow', 'heart', 'star', 'palm', 'crackle'];
+const STYLE_DEF = { shape: 'mixed', scale: 1, density: 1, sparkle: true, pace: 4.2, tint: '', tint2: '', accent: '' };
 const POST_GAP_MS = 3000;
 const TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
@@ -254,15 +257,50 @@ function fireworkUnlocked(f) {
   return !isNaN(t) && Date.now() >= t;
 }
 
+/** 烟花外观自定义：配色（主色/辅色）、爆开形状、大小、密度、闪烁余烬、重放间隔、火花颜色；越界自动夹到合法范围 */
+function normHex(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(s) ? s : '';
+}
+function boundedNum(v, lo, hi, def) {
+  if (v == null || v === '') return def;
+  const n = Number(v);
+  if (!isFinite(n)) return def;
+  return Math.round(clamp(n, lo, hi) * 100) / 100;
+}
+function normStyle(o, base) {
+  const b = base || STYLE_DEF;
+  const s = (o && typeof o === 'object') ? o : {};
+  return {
+    shape: FW_SHAPES.indexOf(s.shape) >= 0 ? s.shape : b.shape,
+    scale: s.scale != null ? boundedNum(s.scale, 0.6, 1.6, b.scale) : b.scale,
+    density: s.density != null ? boundedNum(s.density, 0.6, 1.8, b.density) : b.density,
+    sparkle: s.sparkle != null ? !!s.sparkle : b.sparkle,
+    pace: s.pace != null ? boundedNum(s.pace, 2.5, 10, b.pace) : b.pace,
+    tint: s.tint != null ? normHex(s.tint) : b.tint,
+    tint2: s.tint2 != null ? normHex(s.tint2) : b.tint2,
+    accent: s.accent != null ? normHex(s.accent) : b.accent
+  };
+}
+function styleOf(f) {
+  f = f || {};
+  return normStyle({
+    shape: f.shape, scale: f.scale, density: f.density, sparkle: f.sparkle,
+    pace: f.pace, tint: f.tint, tint2: f.tint2, accent: f.accent
+  }, STYLE_DEF);
+}
+
 /** 单条充能祝福（对外结构）：未到绽放时间不返回正文；绽放后按规则决定正文与署名是否可见 */
 function pubCharge(c, f, unlocked, ownerView) {
   const rules = normRules(f && f.rules);
   const mine = !!c.guestId && c.guestId === clientId();
   const canRead = unlocked && (rules.visibility !== 'owner' || ownerView);
   const hideName = rules.hideNames && !unlocked && !ownerView;
+  const toneN = Number(c.tone);
   const out = {
     id: c.id,
     type: CHARGE_TYPES.indexOf(c.type) >= 0 ? c.type : 'star',
+    tone: (toneN >= 0 && toneN < TONE_COUNT) ? Math.floor(toneN) : 0,
     x: Number(c.x) || 50,
     y: Number(c.y) || 42,
     createdAt: c.createdAt || '',
@@ -295,6 +333,7 @@ function pubFirework(f, charges, ownerView) {
     unlocked,
     sealed: !unlocked,
     rules: normRules(f.rules),
+    style: styleOf(f),
     total: cs.length,
     lockedCount: cs.filter(c => !c.unlocked).length,
     mine,
@@ -495,6 +534,7 @@ async function route(req, url, path, method) {
       return json({ ok: false, error: '绽放时间格式不对' }, 400);
     }
     const rules = normRules(obj.rules);
+    const style = normStyle(obj.style, STYLE_DEF);
 
     const guest = clientId();
     const list = await readCol('fireworks');
@@ -512,7 +552,15 @@ async function route(req, url, path, method) {
       unlockAt,
       rules,
       createdAt: nowStr(),
-      guestId: guest
+      guestId: guest,
+      shape: style.shape,
+      scale: style.scale,
+      density: style.density,
+      sparkle: style.sparkle,
+      pace: style.pace,
+      tint: style.tint,
+      tint2: style.tint2,
+      accent: style.accent
     };
     list.push(row);
     await writeCol('fireworks', list);
@@ -547,6 +595,7 @@ async function route(req, url, path, method) {
       hit.name = n;
     }
     if (obj.rules != null) hit.rules = normRules(Object.assign({}, normRules(hit.rules), obj.rules));
+    if (obj.style != null) Object.assign(hit, normStyle(obj.style, styleOf(hit)));
     await writeCol('fireworks', list);
     const charges = await readCol('charges');
     return json({ ok: true, firework: pubFirework(hit, charges) });
@@ -587,8 +636,10 @@ async function route(req, url, path, method) {
     const half = 5 + tt * 31;
     const xx = 50 + (Math.random() * 2 - 1) * half;
     const type = CHARGE_TYPES.indexOf(obj.type) >= 0 ? obj.type : 'star';
+    const toneN = Number(obj.tone);
+    const tone = (toneN >= 0 && toneN < TONE_COUNT) ? Math.floor(toneN) : 0;
     const row = {
-      id: rid(), fireworkId: fid, type, name, anon: anon ? 1 : 0, text: msg,
+      id: rid(), fireworkId: fid, type, tone, name, anon: anon ? 1 : 0, text: msg,
       x: Math.round(xx * 10) / 10, y: Math.round(yy * 10) / 10,
       createdAt: nowStr(), guestId: guest
     };
@@ -716,11 +767,11 @@ async function route(req, url, path, method) {
       fireworks: fireworks.map(f => ({
         id: f.id, owner: String(f.owner || ''), name: String(f.name || ''), wish: wishOf(f),
         color: Number(f.color) || 0, unlockAt: f.unlockAt || DEFAULT_UNLOCK_AT,
-        unlocked: fireworkUnlocked(f), rules: normRules(f.rules),
+        unlocked: fireworkUnlocked(f), rules: normRules(f.rules), style: styleOf(f),
         createdAt: f.createdAt,
         charges: charges.filter(c => String(c.fireworkId) === String(f.id))
           .sort((a, b) => msOf(a.createdAt) - msOf(b.createdAt))
-          .map(c => ({ id: c.id, type: c.type || 'star', name: c.anon ? '匿名' : String(c.name || ''), anon: c.anon ? 1 : 0, text: c.text, createdAt: c.createdAt }))
+          .map(c => ({ id: c.id, type: c.type || 'star', tone: Number(c.tone) || 0, name: c.anon ? '匿名' : String(c.name || ''), anon: c.anon ? 1 : 0, text: c.text, createdAt: c.createdAt }))
       })),
       letters: letters.map(l => ({
         id: l.id, text: l.text, openAt: l.openAt, createdAt: l.createdAt,
