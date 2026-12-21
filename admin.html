@@ -71,7 +71,7 @@
 
   <div class="stats">
     <div class="stat"><b id="sUsers">0</b><small>注册用户</small></div>
-    <div class="stat"><b id="sFw">0</b><small>跨年烟花</small></div>
+    <div class="stat"><b id="sFw">0</b><small>烟花秀</small></div>
     <div class="stat"><b id="sCharges">0</b><small>充能祝福</small></div>
     <div class="stat"><b id="sLetters">0</b><small>时光信件</small></div>
     <div class="stat"><b id="sVisits">0</b><small>独立访客</small></div>
@@ -79,7 +79,7 @@
 
   <div class="tabs" id="admTabs">
     <button type="button" data-tab="overview" class="active">总览</button>
-    <button type="button" data-tab="fireworks">🎆 跨年烟花</button>
+    <button type="button" data-tab="fireworks">🎆 烟花秀</button>
     <button type="button" data-tab="letters">✉️ 时光信件</button>
     <button type="button" data-tab="users">👤 注册用户</button>
     <button type="button" data-tab="visits">👀 来访记录</button>
@@ -109,7 +109,7 @@
   try { history.replaceState(null, '', location.pathname); } catch (e) { }
 
   var DATA = null, tab = 'overview', loading = false;
-  var PAGE_NAMES = { home: '首页', fireworks: '跨年烟花', letters: '时光信箱' };
+  var PAGE_NAMES = { home: '首页', fireworks: '烟花秀', letters: '时光信箱' };
 
   function lost() {
     try { sessionStorage.removeItem('xmas_adm'); } catch (e) { }
@@ -140,7 +140,7 @@
     (d.letters || []).forEach(function (l) { recent.push({ t: l.createdAt, tag: '时光信件', text: l.text, who: l.nickname || l.email }); });
     recent.sort(function (a, b) { return (NY.parseBj(b.t) || 0) - (NY.parseBj(a.t) || 0); });
     var html = '<div class="items">';
-    html += '<div class="notice">跨年烟花 <b>' + st.fireworks + '</b> 朵、充能祝福 <b>' + st.charges + '</b> 条（跨年前仅后台可见正文）；未开启的时光信件有 <b>' + st.sealedLetters + '</b> 封（后台可直接查看正文）。</div>';
+    html += '<div class="notice">烟花秀 <b>' + st.fireworks + '</b> 朵、充能祝福 <b>' + st.charges + '</b> 条（绽放前仅后台可见正文）；未开启的时光信件有 <b>' + st.sealedLetters + '</b> 封（后台可直接查看正文）。</div>';
     if (!recent.length) {
       html += '<div class="empty">还没有任何内容，等第一位访客来写下第一句话。</div>';
     } else {
@@ -157,12 +157,12 @@
 
   function renderFireworks() {
     var list = (DATA.fireworks || []).slice().reverse();
-    if (!list.length) return '<div class="empty">还没有人点亮跨年烟花。</div>';
+    if (!list.length) return '<div class="empty">还没有人添加烟花。</div>';
     return '<div class="items">' + list.map(function (f, i) {
       var cs = f.charges || [];
       var rules = f.rules || {};
       var meta = '<span class="chip ' + (f.unlocked ? 'mint' : 'gold') + '">' + (f.unlocked ? '已绽放' : '封存中') + '</span>' +
-        '<span>点火者 ' + esc(f.owner || '—') + '</span><span>·</span><span>点亮于 ' + esc(fmt(f.createdAt)) + '</span>' +
+        '<span>点火者 ' + esc(f.owner || '—') + '</span><span>·</span><span>添加于 ' + esc(fmt(f.createdAt)) + '</span>' +
         '<span>·</span><span>绽放时间 ' + esc(fmt(f.unlockAt)) + '</span>' +
         '<span>·</span><span>火花 ' + cs.length + ' 颗</span>' +
         '<span>·</span><span>' + (rules.visibility === 'owner' ? '仅点火者可见' : '绽放后公开') +
@@ -180,7 +180,7 @@
           '<div class="txt" style="margin-top:6px;font-size:13.5px;color:#dfe7fb">封存的愿望：' + esc(f.wish || '') + '</div>' +
           '<div class="meta">' + meta + '</div>' + chargesHtml +
         '</div>' +
-        '<button class="del" type="button" data-kind="firework" data-id="' + esc(f.id) + '" data-confirm="删除这朵跨年烟花？它收到的 ' + cs.length + ' 颗充能火花也会一起删除。">删除</button>' +
+        '<button class="del" type="button" data-kind="firework" data-id="' + esc(f.id) + '" data-confirm="删除这朵烟花？它收到的 ' + cs.length + ' 颗充能火花也会一起删除。">删除</button>' +
       '</div>';
     }).join('') + '</div>';
   }
