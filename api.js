@@ -2,7 +2,7 @@
  * 跨年小站 GitHub Pages 版 API 核心（2026 元旦改版）。
  * 由 api-shim.js 在浏览器里接管 /api/* 请求，数据存 Upstash（见 store.js）。
  *
- * 包含：邮箱验证码注册/登录、跨年烟花（写名字点亮 + 为别人的烟花充能写祝福，跨年后公开）、
+ * 包含：邮箱验证码注册/登录、跨年烟花（每人点亮自己的那朵，凭专属链接进入充能，到绽放时间才公开）、
  * 时光信箱（给明年的自己写信）、访问记录、站长后台。
  */
 import { readCol, writeCol, appendCol, removeFromCol, updateInCol, MAIL } from './store.js';
@@ -217,13 +217,17 @@ function maskLetter(l) {
   };
 }
 
-// ---------- 跨年烟花（无需登录，写名字即可） ----------
-// 规则：点亮一朵烟花 = 名字 + 一句跨年愿望（封存）；别人可以为它充能 = 名字 + 一句祝福（同样封存）。
-// 2027-01-01 00:00（北京时间）之后 unlocked=true，公开接口才返回愿望正文与全部祝福。
+// ---------- 跨年烟花（无需登录、无需口令，凭专属链接进入，和旧版圣诞树一个玩法） ----------
+// 点亮一朵烟花 = 你的名字 + 烟花的名字 + 封在里面的愿望 + 绽放时间 + 规则；
+// 朋友拿到专属链接（fireworks?fw=<id>）打开，就能为这朵烟花充能 = 写名字 + 一条祝福（封存）。
+// 到绽放时间后，愿望与祝福正文一起公开（规则可选仅点火者可见）；之前谁也看不到正文。
 const NEW_YEAR_MS = Date.UTC(2027, 0, 1) - 8 * 3600 * 1000;
-const NAME_MAX = 12, WISH_MAX = 60, CHARGE_MAX = 80;
-const FW_PER_GUEST = 8, CHARGE_PER_GUEST_FW = 3, CHARGE_PER_FW_MAX = 80, FW_TOTAL_MAX = 400;
+const DEFAULT_UNLOCK_AT = '2027-01-01T00:00';
+const NAME_MAX = 12, FW_NAME_MAX = 16, WISH_MAX = 200, CHARGE_MAX = 200;
+const FW_PER_GUEST = 8, FW_TOTAL_MAX = 400, CHARGE_PER_FW_MAX = 80, CHARGE_PER_GUEST_FW = 5;
+const CHARGE_TYPES = ['star', 'ember', 'ring', 'heart', 'trail'];
 const POST_GAP_MS = 3000;
+const TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 function unlockedNow() { return Date.now() >= NEW_YEAR_MS; }
 function msOf(s) { const t = parseBeijingMs(s); return isNaN(t) ? 0 : t; }
@@ -236,30 +240,68 @@ function cleanText(v) {
 function nameOk(n) { return n.length >= 1 && n.length <= NAME_MAX; }
 function wishOf(f) { return String(f && f.wish != null ? f.wish : (f && f.text != null ? f.text : '')); }
 
-/** 公开给前端的烟花结构：未跨年时不含愿望正文与祝福正文 */
-function pubFirework(f, charges, unlocked) {
-  const mine = charges.filter(c => String(c.fireworkId) === String(f.id));
-  const base = {
-    id: f.id,
-    name: String(f.name || '匿名').slice(0, NAME_MAX),
-    color: Number(f.color) || 0,
-    x: Number(f.x) || 50,
-    y: Number(f.y) || 30,
-    createdAt: f.createdAt || '',
-    chargeCount: mine.length,
-    sealed: !unlocked,
-    mine: !!f.guestId && f.guestId === clientId()
+/** 统一烟花规则：允许匿名充能 / 绽放后谁可看祝福（public 所有人，owner 仅点火者）/ 绽放前隐藏充能者名字 */
+function normRules(r) {
+  r = (r && typeof r === 'object') ? r : {};
+  return {
+    anon: r.anon !== false,
+    visibility: r.visibility === 'owner' ? 'owner' : 'public',
+    hideNames: !!r.hideNames
   };
-  if (unlocked) {
-    base.wish = wishOf(f);
-    base.charges = mine
-      .slice().sort((a, b) => msOf(a.createdAt) - msOf(b.createdAt))
-      .map(c => ({ id: c.id, name: String(c.name || '匿名'), text: String(c.text || ''), createdAt: c.createdAt }));
-  } else {
-    // 跨年前只露出充能者的名字，祝福正文封存
-    base.chargers = mine.slice(-5).map(c => String(c.name || '匿名'));
-  }
-  return base;
+}
+function fireworkUnlocked(f) {
+  const t = parseBeijingMs(f && f.unlockAt);
+  return !isNaN(t) && Date.now() >= t;
+}
+
+/** 单条充能祝福（对外结构）：未到绽放时间不返回正文；绽放后按规则决定正文与署名是否可见 */
+function pubCharge(c, f, unlocked, ownerView) {
+  const rules = normRules(f && f.rules);
+  const mine = !!c.guestId && c.guestId === clientId();
+  const canRead = unlocked && (rules.visibility !== 'owner' || ownerView);
+  const hideName = rules.hideNames && !unlocked && !ownerView;
+  const out = {
+    id: c.id,
+    type: CHARGE_TYPES.indexOf(c.type) >= 0 ? c.type : 'star',
+    x: Number(c.x) || 50,
+    y: Number(c.y) || 42,
+    createdAt: c.createdAt || '',
+    unlocked: canRead,
+    textLocked: unlocked && !canRead,
+    mine: mine,
+    anon: c.anon ? 1 : 0
+  };
+  if (hideName) { out.name = ''; out.nameHidden = true; }
+  else out.name = c.anon ? '匿名' : String(c.name || '匿名');
+  if (canRead) out.text = String(c.text || '');
+  return out;
+}
+
+/** 对外烟花结构：按访客设备判断是否点火者本人（mine），未到绽放时间不返回愿望与祝福正文 */
+function pubFirework(f, charges, ownerView) {
+  const unlocked = fireworkUnlocked(f);
+  const mine = !!f.guestId && f.guestId === clientId();
+  const view = ownerView == null ? mine : ownerView;
+  const all = charges.filter(c => String(c.fireworkId) === String(f.id))
+    .sort((a, b) => msOf(a.createdAt) - msOf(b.createdAt));
+  const cs = all.map(c => pubCharge(c, f, unlocked, view));
+  const out = {
+    id: f.id,
+    owner: String(f.owner || ''),
+    name: String(f.name || ''),
+    color: Number(f.color) || 0,
+    createdAt: f.createdAt || '',
+    unlockAt: f.unlockAt || DEFAULT_UNLOCK_AT,
+    unlocked,
+    sealed: !unlocked,
+    rules: normRules(f.rules),
+    total: cs.length,
+    lockedCount: cs.filter(c => !c.unlocked).length,
+    mine,
+    charges: cs
+  };
+  if (unlocked || mine) out.wish = wishOf(f);
+  return out;
 }
 function tooFast(rows) {
   const now = Date.now();
@@ -423,69 +465,117 @@ async function route(req, url, path, method) {
     return json({ ok: true, user: pubUser(user) });
   }
 
-  // ---- 跨年烟花：公开列表（跨年前不含正文） ----
+  // ---- 跨年烟花：凭专属链接读取单朵烟花（无链接不列公开列表，跨年前不含正文） ----
   if (method === 'GET' && path === '/api/fireworks') {
+    const id = String(url.searchParams.get('id') || url.searchParams.get('fw') || '').trim();
+    if (!id) return json({ ok: false, error: '需要这朵烟花的专属链接' }, 400);
     const [list, charges] = await Promise.all([readCol('fireworks'), readCol('charges')]);
-    const unlocked = unlockedNow();
-    return json({
-      ok: true,
-      unlocked,
-      newYearAt: NEW_YEAR_MS,
-      charges: charges.length,
-      fireworks: list.map(f => pubFirework(f, charges, unlocked))
-    });
+    const hit = list.find(f => String(f.id) === id);
+    if (!hit) return json({ ok: false, error: '没有找到这朵烟花，可能已经被收起了' }, 404);
+    return json({ ok: true, now: nowStr(), firework: pubFirework(hit, charges) });
   }
 
-  // ---- 跨年烟花：点亮一朵（不登录，写名字即可） ----
+  // ---- 跨年烟花：点亮一朵（无需登录/口令） ----
   if (method === 'POST' && path === '/api/fireworks') {
     let obj = {};
     try { obj = await req.json(); } catch { }
-    const name = cleanLine(obj.name);
+    const owner = cleanLine(obj.owner);
+    const fname = cleanLine(obj.name);
     const wish = cleanText(obj.wish != null ? obj.wish : obj.text);
-    if (!nameOk(name)) return json({ ok: false, error: '写上你的名字吧（1-' + NAME_MAX + ' 个字）' }, 400);
-    if (!wish) return json({ ok: false, error: '写一句跨年愿望，封进烟花里吧' }, 400);
+    if (!nameOk(owner)) return json({ ok: false, error: '先写下你的名字吧（1-' + NAME_MAX + ' 个字）' }, 400);
+    if (!fname) return json({ ok: false, error: '给这朵烟花起个名字吧' }, 400);
+    if (fname.length > FW_NAME_MAX) return json({ ok: false, error: '烟花名字最多 ' + FW_NAME_MAX + ' 个字' }, 400);
+    if (!wish) return json({ ok: false, error: '写一句愿望，封进烟花里吧' }, 400);
     if (wish.length > WISH_MAX) return json({ ok: false, error: '愿望最多 ' + WISH_MAX + ' 个字' }, 400);
+    let color = Number(obj.color);
+    if (!(color >= 0 && color < COLOR_COUNT)) color = randInt(COLOR_COUNT);
+    color = Math.floor(color);
+    const unlockAt = String(obj.unlockAt || DEFAULT_UNLOCK_AT).trim();
+    if (!TIME_RE.test(unlockAt) || isNaN(parseBeijingMs(unlockAt))) {
+      return json({ ok: false, error: '绽放时间格式不对' }, 400);
+    }
+    const rules = normRules(obj.rules);
 
     const guest = clientId();
     const list = await readCol('fireworks');
-    if (list.length >= FW_TOTAL_MAX) return json({ ok: false, error: '今夜的烟花已经很多了，先为别人的烟花充能吧' }, 429);
+    if (list.length >= FW_TOTAL_MAX) return json({ ok: false, error: '今夜的烟花已经很多了，先去给别人的烟花充能吧' }, 429);
     const mine = list.filter(w => w.guestId === guest);
     if (mine.length >= FW_PER_GUEST) return json({ ok: false, error: '你已经点亮了 ' + FW_PER_GUEST + ' 朵烟花，留一点夜空给别人吧' }, 429);
     if (tooFast(mine)) return json({ ok: false, error: '慢一点，让上一朵烟花先落稳' }, 429);
 
     const row = {
       id: rid(),
-      name,
+      owner,
+      name: fname,
       wish,
-      color: randInt(COLOR_COUNT),
-      x: Math.round(14 + Math.random() * 72),
-      y: Math.round(12 + Math.random() * 36),
+      color,
+      unlockAt,
+      rules,
       createdAt: nowStr(),
       guestId: guest
     };
     list.push(row);
     await writeCol('fireworks', list);
-    return json({ ok: true, unlocked: unlockedNow(), firework: pubFirework(row, [], unlockedNow()) });
+    return json({ ok: true, firework: pubFirework(row, []) });
   }
 
-  // ---- 跨年烟花：充能（写祝福，不登录） ----
+  // ---- 跨年烟花：点火者修改（绽放时间 / 愿望 / 名字 / 规则），仅限点亮它的设备或站长 ----
+  if (method === 'POST' && path === '/api/fireworks/update') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const id = String(obj.id || '');
+    if (!id) return json({ ok: false, error: '缺少 id' }, 400);
+    const adm = await isAdminKey(obj.key);
+    const list = await readCol('fireworks');
+    const hit = list.find(w => String(w.id) === id);
+    if (!hit) return json({ ok: false, error: '没有找到这朵烟花' }, 404);
+    const ownerView = !!(hit.guestId && hit.guestId === clientId());
+    if (!adm && !ownerView) return json({ ok: false, error: '只有在点亮这朵烟花的设备上才能修改它' }, 403);
+    if (obj.unlockAt != null) {
+      const u = String(obj.unlockAt).trim();
+      if (!TIME_RE.test(u) || isNaN(parseBeijingMs(u))) return json({ ok: false, error: '绽放时间格式不对' }, 400);
+      hit.unlockAt = u;
+    }
+    if (obj.wish != null) {
+      const w = cleanText(obj.wish);
+      if (!w) return json({ ok: false, error: '愿望不能是空的' }, 400);
+      if (w.length > WISH_MAX) return json({ ok: false, error: '愿望最多 ' + WISH_MAX + ' 个字' }, 400);
+      hit.wish = w;
+    }
+    if (obj.name != null) {
+      const n = cleanLine(obj.name);
+      if (!n) return json({ ok: false, error: '烟花名字不能是空的' }, 400);
+      if (n.length > FW_NAME_MAX) return json({ ok: false, error: '烟花名字最多 ' + FW_NAME_MAX + ' 个字' }, 400);
+      hit.name = n;
+    }
+    if (obj.rules != null) hit.rules = normRules(Object.assign({}, normRules(hit.rules), obj.rules));
+    await writeCol('fireworks', list);
+    const charges = await readCol('charges');
+    return json({ ok: true, firework: pubFirework(hit, charges) });
+  }
+
+  // ---- 跨年烟花：充能 = 往这朵烟花里写一条祝福（无需登录/口令） ----
   if (method === 'POST' && path === '/api/fireworks/charge') {
     let obj = {};
     try { obj = await req.json(); } catch { }
     const fid = String(obj.id || obj.fireworkId || '');
-    const name = cleanLine(obj.name);
+    const anon = !!obj.anon;
     const msg = cleanText(obj.text);
     if (!fid) return json({ ok: false, error: '缺少要充能的烟花 id' }, 400);
-    if (!nameOk(name)) return json({ ok: false, error: '写上你的名字吧（1-' + NAME_MAX + ' 个字）' }, 400);
-    if (!msg) return json({ ok: false, error: '写一句祝福，为这朵烟花充能' }, 400);
-    if (msg.length > CHARGE_MAX) return json({ ok: false, error: '祝福最多 ' + CHARGE_MAX + ' 个字' }, 400);
 
     const guest = clientId();
     const [list, charges] = await Promise.all([readCol('fireworks'), readCol('charges')]);
     const target = list.find(w => String(w.id) === fid);
     if (!target) return json({ ok: false, error: '这朵烟花已经不在夜空里了' }, 404);
+    const rules = normRules(target.rules);
+    if (anon && !rules.anon) return json({ ok: false, error: '这朵烟花不允许匿名充能，写上名字吧' }, 400);
+    const name = anon ? '匿名' : cleanLine(obj.name);
+    if (!anon && !nameOk(name)) return json({ ok: false, error: '写上你的名字吧（1-' + NAME_MAX + ' 个字）' }, 400);
+    if (!msg) return json({ ok: false, error: '写一句祝福，为这朵烟花充能' }, 400);
+    if (msg.length > CHARGE_MAX) return json({ ok: false, error: '祝福最多 ' + CHARGE_MAX + ' 个字' }, 400);
+
     const ofFw = charges.filter(c => String(c.fireworkId) === fid);
-    if (ofFw.length >= CHARGE_PER_FW_MAX) return json({ ok: false, error: '这朵烟花已经充满能量啦，去为别的烟花充能吧' }, 429);
+    if (ofFw.length >= CHARGE_PER_FW_MAX) return json({ ok: false, error: '这朵烟花已经充满能量啦，去点亮自己的烟花吧' }, 429);
     if (ofFw.filter(c => c.guestId === guest).length >= CHARGE_PER_GUEST_FW) {
       return json({ ok: false, error: '你已经为它充能 ' + CHARGE_PER_GUEST_FW + ' 次啦，把机会留给别人吧' }, 429);
     }
@@ -493,19 +583,43 @@ async function route(req, url, path, method) {
       return json({ ok: false, error: '慢一点，让祝福先飞过去' }, 429);
     }
 
-    const row = { id: rid(), fireworkId: fid, name, text: msg, createdAt: nowStr(), guestId: guest };
+    // 火花落点：像旧版圣诞树挂件一样围着主体随机分布（落在中上部）
+    const yy = 16 + Math.random() * 54;
+    const tt = (yy - 16) / 54;
+    const half = 5 + tt * 31;
+    const xx = 50 + (Math.random() * 2 - 1) * half;
+    const type = CHARGE_TYPES.indexOf(obj.type) >= 0 ? obj.type : 'star';
+    const row = {
+      id: rid(), fireworkId: fid, type, name, anon: anon ? 1 : 0, text: msg,
+      x: Math.round(xx * 10) / 10, y: Math.round(yy * 10) / 10,
+      createdAt: nowStr(), guestId: guest
+    };
     charges.push(row);
     await writeCol('charges', charges);
-    const unlocked = unlockedNow();
-    return json({
-      ok: true,
-      unlocked,
-      chargeCount: ofFw.length + 1,
-      charge: unlocked ? { id: row.id, name: row.name, text: row.text, createdAt: row.createdAt } : null
-    });
+    return json({ ok: true, chargeCount: ofFw.length + 1, firework: pubFirework(target, charges) });
   }
 
-  // ---- 跨年烟花：收起（自己点亮的或站长） ----
+  // ---- 跨年烟花：点火者删除一条祝福（或站长） ----
+  if (method === 'POST' && path === '/api/fireworks/charge/delete') {
+    let obj = {};
+    try { obj = await req.json(); } catch { }
+    const id = String(obj.id || '');
+    if (!id) return json({ ok: false, error: '缺少 id' }, 400);
+    const adm = await isAdminKey(obj.key);
+    const charges = await readCol('charges');
+    const hit = charges.find(c => String(c.id) === id);
+    if (!hit) return json({ ok: false, error: '这条祝福已经不见了' }, 404);
+    const list = await readCol('fireworks');
+    const fw = list.find(w => String(w.id) === String(hit.fireworkId));
+    if (!adm && !(fw && fw.guestId && fw.guestId === clientId())) {
+      return json({ ok: false, error: '只有点亮这朵烟花的人可以删除里面的祝福' }, 403);
+    }
+    const keep = charges.filter(c => String(c.id) !== id);
+    await writeCol('charges', keep);
+    return json({ ok: true, chargeCount: keep.filter(c => String(c.fireworkId) === String(hit.fireworkId)).length, firework: fw ? pubFirework(fw, keep) : null });
+  }
+
+  // ---- 跨年烟花：收起（点亮它的设备或站长） ----
   if (method === 'POST' && path === '/api/fireworks/delete') {
     let obj = {};
     try { obj = await req.json(); } catch { }
@@ -602,12 +716,13 @@ async function route(req, url, path, method) {
       },
       users: users.map(u => ({ id: u.id, email: u.email, nickname: u.nickname, createdAt: u.createdAt, lastLoginAt: u.lastLoginAt || '' })),
       fireworks: fireworks.map(f => ({
-        id: f.id, name: f.name, wish: wishOf(f),
-        color: Number(f.color) || 0, x: Number(f.x) || 50, y: Number(f.y) || 30,
+        id: f.id, owner: String(f.owner || ''), name: String(f.name || ''), wish: wishOf(f),
+        color: Number(f.color) || 0, unlockAt: f.unlockAt || DEFAULT_UNLOCK_AT,
+        unlocked: fireworkUnlocked(f), rules: normRules(f.rules),
         createdAt: f.createdAt,
         charges: charges.filter(c => String(c.fireworkId) === String(f.id))
           .sort((a, b) => msOf(a.createdAt) - msOf(b.createdAt))
-          .map(c => ({ id: c.id, name: c.name, text: c.text, createdAt: c.createdAt }))
+          .map(c => ({ id: c.id, type: c.type || 'star', name: c.anon ? '匿名' : String(c.name || ''), anon: c.anon ? 1 : 0, text: c.text, createdAt: c.createdAt }))
       })),
       letters: letters.map(l => ({
         id: l.id, text: l.text, openAt: l.openAt, createdAt: l.createdAt,
