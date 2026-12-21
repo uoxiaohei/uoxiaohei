@@ -146,6 +146,30 @@
   .reveal-charge .by{margin-top:6px;font-size:11px;color:var(--dim);display:flex;justify-content:space-between;gap:8px}
   .reveal-empty{margin:0;padding:14px;border-radius:13px;border:1px dashed var(--line2);color:var(--dim);font-size:12.5px;line-height:1.8;text-align:center}
 
+  /* 自定义控件 */
+  .opts.colors .opt{flex:1 1 20%;min-width:0;padding:0 4px}
+  .opts.shapes .opt{flex:1 1 20%;min-width:0;height:36px;font-size:12px;padding:0 4px}
+  .range{width:100%;height:28px;margin:0;background:transparent;accent-color:#f7d590;cursor:pointer}
+  .cc{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:0 12px;border-radius:11px;background:rgba(255,255,255,.05);border:1px solid var(--line);margin-top:8px;font-size:12px;color:var(--sub);letter-spacing:.06em}
+  .cc input[type=color]{width:52px;height:28px;padding:0;border:1px solid var(--line2);border-radius:8px;background:transparent;cursor:pointer}
+  .inline-actions{display:flex;gap:10px;margin-top:2px}
+  .inline-actions .btn{flex:1}
+  .tone-picks{display:flex;gap:8px}
+  .tone-opt{flex:1;height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--sub);font-family:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:all .18s;letter-spacing:.04em}
+  .tone-opt i{width:10px;height:10px;border-radius:50%;background:rgb(var(--c,#f7d590));box-shadow:0 0 10px rgb(var(--c,#f7d590));flex:0 0 auto}
+  .tone-opt.on{color:#231a06;font-weight:700;background:linear-gradient(135deg,var(--gold2),var(--gold));border-color:rgba(255,255,255,.7)}
+  .tone-opt.on i{border:1px solid rgba(0,0,0,.35);box-shadow:none}
+  .picks{grid-template-columns:repeat(3,1fr)}
+  .pick{height:52px}
+  .admin-sec{margin:0 0 14px;padding:12px 13px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line2)}
+  .admin-sec h4{margin:0 0 10px;font-size:12px;letter-spacing:.12em;color:var(--gold2);font-weight:700}
+  .admin-sec .f{margin-bottom:10px}
+  .admin-sec .f:last-child{margin-bottom:0}
+  .admin-sec .input,.admin-sec .textarea{font-size:13.5px}
+  .admin-sec .opt{height:34px;font-size:11.5px}
+  .admin-sec .rules .check{font-size:12.5px}
+  .admin-save{height:44px;font-size:13.5px;margin-bottom:12px}
+
   @media (max-width:420px){
     .wrap-fw{padding:18px 14px 40px}
     .card{padding:18px 15px 15px}
@@ -193,9 +217,33 @@
       <label class="f"><span>绽放时间（设定后不能修改，到点才公开愿望和祝福）</span>
         <input class="input" id="cTime" type="datetime-local" value="2027-01-01T00:00">
       </label>
-      <div class="f"><span>烟花的样子</span>
-        <div class="opts" id="cColors"></div>
+      <div class="f"><span>烟花配色（预设或自定义主色 / 辅色）</span>
+        <div class="opts colors" id="cColors"></div>
+        <div id="cCustomColors" hidden>
+          <label class="cc"><span>自定义主色</span><input type="color" id="cTint" value="#ffd684"></label>
+          <label class="cc"><span>自定义辅色</span><input type="color" id="cTint2" value="#ff9e5c"></label>
+        </div>
       </div>
+      <div class="f"><span>爆开形状</span>
+        <div class="opts shapes" id="cShapes"></div>
+      </div>
+      <div class="f"><span>烟花大小 <em class="counter" id="cScaleVal">1.00×</em></span>
+        <input class="range" id="cScale" type="range" min="0.6" max="1.6" step="0.05" value="1">
+      </div>
+      <div class="f"><span>粒子密度 <em class="counter" id="cDensityVal">1.00×</em></span>
+        <input class="range" id="cDensity" type="range" min="0.6" max="1.8" step="0.05" value="1">
+      </div>
+      <div class="f"><span>自动重放间隔（绽放后隔多久再放一次） <em class="counter" id="cPaceVal">4.0 秒</em></span>
+        <input class="range" id="cPace" type="range" min="2.5" max="10" step="0.5" value="4">
+      </div>
+      <div class="f"><span>火花颜色（充能后落在烟花旁的小火花）</span>
+        <div class="opts" id="cAccentMode">
+          <button type="button" class="opt on" data-accent="auto">跟随烟花</button>
+          <button type="button" class="opt" data-accent="custom">自定义</button>
+        </div>
+        <label class="cc" id="cAccentBox" hidden><span>自定义火花主色</span><input type="color" id="cAccent" value="#f7d590"></label>
+      </div>
+      <div class="f"><label class="check"><input type="checkbox" id="cSparkle" checked> 带闪烁余烬（关掉后更干净利落）</label></div>
       <div class="f"><span>规则</span>
         <div class="rules">
           <label class="check"><input type="checkbox" id="rAnon" checked> 允许匿名充能</label>
@@ -204,6 +252,9 @@
         </div>
       </div>
       <div class="form-err" id="cErr"></div>
+      <div class="inline-actions" style="margin-bottom:12px">
+        <button class="btn ghost" id="cPreview" type="button">预览一下效果 ✨</button>
+      </div>
       <button class="btn primary block" id="cSubmit" type="button">添加烟花</button>
     </div>
 
@@ -298,13 +349,25 @@
   <p class="m-title" id="chargeTitle">为它充能</p>
   <p class="m-sub" id="chargeSub">选一颗火花，它会落在烟花旁边；到绽放那天，祝福一起亮出来。</p>
 
-  <div class="f"><span>火花的样子</span>
+  <div class="f"><span>火花的样子（9 种）</span>
     <div class="picks" id="picks">
       <button type="button" class="pick on" data-v="star"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.5l2.4 6.1 6.1 2.4-6.1 2.4L12 19.5l-2.4-6.1L3.5 11l6.1-2.4z"/></svg>星火</button>
       <button type="button" class="pick" data-v="ember"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="2.4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>光点</button>
       <button type="button" class="pick" data-v="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/></svg>光环</button>
       <button type="button" class="pick" data-v="heart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 3C19 15.7 12 20 12 20z"/></svg>心愿</button>
       <button type="button" class="pick" data-v="trail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4L9 15"/><path d="M5 19l1.5-1.5M9 21l.8-2.6M19 15l-2.6.8"/><circle cx="20" cy="4" r="1.2" fill="currentColor" stroke="none"/></svg>流光</button>
+      <button type="button" class="pick" data-v="snow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17"/><path d="M12 5l-2-2M12 5l2-2M12 19l-2 2M12 19l2 2M6.2 8.6L4.2 8M6.2 8.6L5.8 6.6M17.8 15.4l2 .6M17.8 15.4l.4 2M6.2 15.4l-2 .6M6.2 15.4l.4 2M17.8 8.6l2-.6M17.8 8.6l.4-2"/></svg>雪花</button>
+      <button type="button" class="pick" data-v="flower"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="6.5" r="3.2"/><circle cx="12" cy="17.5" r="3.2"/><circle cx="6.5" cy="12" r="3.2"/><circle cx="17.5" cy="12" r="3.2"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>花火</button>
+      <button type="button" class="pick" data-v="bolt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11l-1 8.5 8.5-11.5H12z"/></svg>星芒</button>
+      <button type="button" class="pick" data-v="crown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 16h14"/></svg>皇冠</button>
+    </div>
+  </div>
+
+  <div class="f"><span>火花颜色</span>
+    <div class="tone-picks" id="tonePicks">
+      <button type="button" class="tone-opt on" data-tone="0" style="--c:255,214,132"><i></i>主色</button>
+      <button type="button" class="tone-opt" data-tone="1" style="--c:255,158,92"><i></i>辅色</button>
+      <button type="button" class="tone-opt" data-tone="2" style="--c:255,244,205"><i></i>亮色</button>
     </div>
   </div>
 
@@ -323,10 +386,49 @@
 <section class="sheet glass" id="adminSheet" hidden>
   <button class="close" id="adminClose" type="button" aria-label="关闭">✕</button>
   <p class="m-title">我的烟花管理</p>
-  <p class="m-sub" id="adminSub">只有添加这朵烟花的这台设备能管理它（不用口令）。</p>
+  <p class="m-sub" id="adminSub">只有添加这朵烟花的这台设备能管理它（不用口令）。绽放时间一经设定不能修改，其余都可以继续调。</p>
   <p class="admin-lock" id="adminLockTime">—</p>
   <div class="stats" id="adStats" style="margin:0 0 12px"></div>
-  <div id="adminList"></div>
+
+  <div class="admin-sec">
+    <h4>名字与愿望</h4>
+    <label class="f"><span>烟花名字</span><input class="input" id="adName" maxlength="16"></label>
+    <label class="f"><span>封存的愿望（最多 200 字）</span><textarea class="textarea" id="adWish" maxlength="200"></textarea></label>
+  </div>
+
+  <div class="admin-sec">
+    <h4>外观自定义</h4>
+    <div class="f"><span>配色</span><div class="opts colors" id="adColors"></div></div>
+    <label class="check" style="margin:2px 0 6px"><input type="checkbox" id="adUseCustom"> 使用自定义主色 / 辅色</label>
+    <div id="adCustomColors" hidden>
+      <label class="cc"><span>主色</span><input type="color" id="adTint" value="#ffd684"></label>
+      <label class="cc"><span>辅色</span><input type="color" id="adTint2" value="#ff9e5c"></label>
+    </div>
+    <div class="f" style="margin-top:10px"><span>爆开形状</span><div class="opts shapes" id="adShapes"></div></div>
+    <div class="f"><span>大小 <em class="counter" id="adScaleVal">1.00×</em></span><input class="range" id="adScale" type="range" min="0.6" max="1.6" step="0.05"></div>
+    <div class="f"><span>密度 <em class="counter" id="adDensityVal">1.00×</em></span><input class="range" id="adDensity" type="range" min="0.6" max="1.8" step="0.05"></div>
+    <div class="f"><span>自动重放间隔 <em class="counter" id="adPaceVal">4.0 秒</em></span><input class="range" id="adPace" type="range" min="2.5" max="10" step="0.5"></div>
+    <div class="f"><label class="check"><input type="checkbox" id="adSparkle"> 带闪烁余烬</label></div>
+    <div class="f"><label class="check" style="margin-bottom:2px"><input type="checkbox" id="adUseAccent"> 自定义火花颜色</label>
+      <label class="cc" id="adAccentBox" hidden><span>火花主色</span><input type="color" id="adAccent" value="#f7d590"></label>
+    </div>
+  </div>
+
+  <div class="admin-sec">
+    <h4>规则</h4>
+    <div class="rules">
+      <label class="check"><input type="checkbox" id="adAnon"> 允许匿名充能</label>
+      <label class="check"><input type="checkbox" id="adPublic"> 绽放后所有拿到链接的人都能看祝福</label>
+      <label class="check"><input type="checkbox" id="adHide"> 绽放前隐藏充能者的名字</label>
+    </div>
+  </div>
+
+  <button class="btn primary block admin-save" id="adSave" type="button">保存修改</button>
+
+  <div class="admin-sec">
+    <h4>收到的充能祝福</h4>
+    <div id="adminList"></div>
+  </div>
   <div class="admin-danger"><button class="danger-link" id="adDeleteFw" type="button">收起这朵烟花（连同里面的祝福）</button></div>
 </section>
 
@@ -342,12 +444,22 @@
     { i: 0, n: '香槟金' }, { i: 1, n: '珊瑚粉' }, { i: 2, n: '薄荷' }, { i: 3, n: '夜空蓝' },
     { i: 4, n: '雾紫' }, { i: 5, n: '琥珀' }, { i: 6, n: '冰白' }
   ];
+  var SHAPES = [
+    { v: 'mixed', n: '混合' }, { v: 'ring', n: '光环' }, { v: 'chrys', n: '菊花' }, { v: 'willow', n: '垂柳' },
+    { v: 'heart', n: '爱心' }, { v: 'star', n: '五角星' }, { v: 'palm', n: '棕榈' }, { v: 'crackle', n: '碎闪' }
+  ];
+  var SHAPE_NAMES = {};
+  SHAPES.forEach(function (x) { SHAPE_NAMES[x.v] = x.n; });
   var ICONS = {
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.5l2.4 6.1 6.1 2.4-6.1 2.4L12 19.5l-2.4-6.1L3.5 11l6.1-2.4z"/></svg>',
     ember: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="2.4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>',
     ring: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/></svg>',
     heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 3C19 15.7 12 20 12 20z"/></svg>',
-    trail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4L9 15"/><path d="M5 19l1.5-1.5M9 21l.8-2.6M19 15l-2.6.8"/><circle cx="20" cy="4" r="1.2" fill="currentColor" stroke="none"/></svg>'
+    trail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4L9 15"/><path d="M5 19l1.5-1.5M9 21l.8-2.6M19 15l-2.6.8"/><circle cx="20" cy="4" r="1.2" fill="currentColor" stroke="none"/></svg>',
+    snow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17"/><path d="M12 5l-2-2M12 5l2-2M12 19l-2 2M12 19l2 2M6.2 8.6L4.2 8M6.2 8.6L5.8 6.6M17.8 15.4l2 .6M17.8 15.4l.4 2M6.2 15.4l-2 .6M6.2 15.4l.4 2M17.8 8.6l2-.6M17.8 8.6l.4-2"/></svg>',
+    flower: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="6.5" r="3.2"/><circle cx="12" cy="17.5" r="3.2"/><circle cx="6.5" cy="12" r="3.2"/><circle cx="17.5" cy="12" r="3.2"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11l-1 8.5 8.5-11.5H12z"/></svg>',
+    crown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 16h14"/></svg>'
   };
 
   function paramId() {
@@ -359,7 +471,12 @@
     } catch (e) { return ''; }
   }
 
-  var state = { id: paramId(), fw: null, unlocked: false, first: true, pick: 'star', color: 0, lastPoll: 0, lastLaunch: 0, tick: 0, poll: 0, revealing: false };
+  var state = {
+    id: paramId(), fw: null, unlocked: false, first: true, pick: 'star', pickTone: 0,
+    color: 0, customColor: false, shape: 'mixed', accentMode: 'auto',
+    adColor: 0, adCustom: false, adShape: 'mixed', adAccentMode: 'auto',
+    lastPoll: 0, lastLaunch: 0, tick: 0, poll: 0, revealing: false
+  };
   var labels = $('#fwLabels'), canvas = $('#fwCanvas');
 
   var fw = window.NYFireworks.create(canvas, {
@@ -368,6 +485,39 @@
   });
 
   function palOf(f) { return PALETTE[((f.color | 0) % PALETTE.length + PALETTE.length) % PALETTE.length]; }
+  /** 与引擎一致的配色解析（主色/辅色/亮色/火花色），支持自定义色 */
+  function palInfo(f) {
+    f = f || {};
+    var st = f.style || {};
+    var base = palOf(f);
+    var h2r = window.NYFireworks.hexToRgb;
+    var main, alt0, alt1;
+    if (st.tint) {
+      main = h2r(st.tint) || base.main;
+      alt0 = st.tint2 ? (h2r(st.tint2) || main) : main;
+      alt1 = '255,244,224';
+    } else {
+      main = base.main;
+      alt0 = st.tint2 ? (h2r(st.tint2) || base.alt[0]) : base.alt[0];
+      alt1 = base.alt[1];
+    }
+    var accent = st.accent ? (h2r(st.accent) || main) : main;
+    return { main: main, alt0: alt0, alt1: alt1, accent: accent, tones: [accent, alt0, alt1] };
+  }
+  function shapeName(v) { return SHAPE_NAMES[v] || '混合'; }
+  function fmtX(v) { var n = Number(v); return (isFinite(n) && n > 0 ? n : 1).toFixed(2) + '×'; }
+  function fmtPace(v) { var n = Number(v); return (isFinite(n) && n > 0 ? n : 4.2).toFixed(1) + ' 秒'; }
+  function shapeButtons(cur) {
+    return SHAPES.map(function (x) {
+      return '<button type="button" class="opt' + (x.v === cur ? ' on' : '') + '" data-shape="' + x.v + '">' + x.n + '</button>';
+    }).join('');
+  }
+  function styleSummary(st) {
+    st = st || {};
+    return '形状：' + shapeName(st.shape) + ' · 大小 ' + fmtX(st.scale) + ' · 密度 ' + fmtX(st.density) +
+      ' · 每 ' + fmtPace(st.pace).replace(' ', '') + '重放' + (st.sparkle === false ? ' · 无余烬' : '') +
+      (st.tint ? ' · 自定义配色' : '') + (st.accent ? ' · 自定义火花色' : '');
+  }
   function saveOwner(n) { try { if (n) localStorage.setItem('ny_fw_owner', n); } catch (e) { } }
   function lastOwner() { try { return localStorage.getItem('ny_fw_owner') || ''; } catch (e) { return ''; } }
   function shareUrl(id) { return location.origin + location.pathname + '?fw=' + encodeURIComponent(id); }
@@ -434,7 +584,7 @@
   function launchBloom() {
     if (!state.fw || !state.unlocked || document.hidden) return;
     state.lastLaunch = Date.now();
-    fw.launch(0.5, 0.44, state.fw.color | 0, { rv: true, owner: state.fw.owner, name: state.fw.name, count: state.fw.total });
+    fw.launch(0.5, 0.44, state.fw.color | 0, { rv: true, owner: state.fw.owner, name: state.fw.name, count: state.fw.total }, state.fw.style);
   }
 
   // ---------- 渲染烟花页 ----------
@@ -448,6 +598,7 @@
     else { wishEl.hidden = true; }
     $('#stage').classList.toggle('open', !!f.unlocked);
 
+    var pal = palInfo(f);
     var box = $('#sparks');
     var cs = f.charges || [];
     if (!cs.length) {
@@ -455,7 +606,9 @@
     } else {
       box.innerHTML = cs.map(function (c) {
         var cls = 'spark ' + (c.unlocked ? 'unlocked' : 'locked') + (c.mine ? ' mine' : '');
-        return '<button type="button" class="' + cls + '" style="left:' + c.x + '%;top:' + c.y + '%;--c:' + palOf(f).main + '" ' +
+        var tone = Number(c.tone) || 0;
+        var col = pal.tones[tone] || pal.accent || pal.main;
+        return '<button type="button" class="' + cls + '" style="left:' + c.x + '%;top:' + c.y + '%;--c:' + col + '" ' +
           'data-spark="' + esc(c.id) + '" aria-label="查看这条祝福" title="点开看看">' + (ICONS[c.type] || ICONS.star) + '</button>';
       }).join('');
     }
@@ -552,9 +705,41 @@
 
   // ---------- 点亮新烟花 ----------
   function renderColors() {
-    $('#cColors').innerHTML = COLORS.map(function (c) {
-      return '<button type="button" class="opt' + (c.i === state.color ? ' on' : '') + '" data-color="' + c.i + '" style="--c:' + PALETTE[c.i].main + '"><i></i>' + c.n + '</button>';
+    var html = COLORS.map(function (c) {
+      return '<button type="button" class="opt' + (!state.customColor && c.i === state.color ? ' on' : '') + '" data-color="' + c.i + '" style="--c:' + PALETTE[c.i].main + '"><i></i>' + c.n + '</button>';
     }).join('');
+    html += '<button type="button" class="opt' + (state.customColor ? ' on' : '') + '" data-color="custom" style="--c:255,255,255"><i></i>自定义</button>';
+    $('#cColors').innerHTML = html;
+    $('#cCustomColors').hidden = !state.customColor;
+  }
+  function readCreateStyle() {
+    return {
+      shape: state.shape,
+      scale: Number($('#cScale').value) || 1,
+      density: Number($('#cDensity').value) || 1,
+      sparkle: $('#cSparkle').checked,
+      pace: Number($('#cPace').value) || 4.2,
+      tint: state.customColor ? $('#cTint').value : '',
+      tint2: state.customColor ? $('#cTint2').value : '',
+      accent: state.accentMode === 'custom' ? $('#cAccent').value : ''
+    };
+  }
+  function renderAdminColors() {
+    var html = COLORS.map(function (c) {
+      return '<button type="button" class="opt' + (!state.adCustom && c.i === state.adColor ? ' on' : '') + '" data-color="' + c.i + '" style="--c:' + PALETTE[c.i].main + '"><i></i>' + c.n + '</button>';
+    }).join('');
+    html += '<button type="button" class="opt' + (state.adCustom ? ' on' : '') + '" data-color="custom" style="--c:255,255,255"><i></i>自定义</button>';
+    $('#adColors').innerHTML = html;
+    $('#adUseCustom').checked = state.adCustom;
+    $('#adCustomColors').hidden = !state.adCustom;
+  }
+  function renderTonePicks() {
+    var pal = palInfo(state.fw || {});
+    NY.$all('#tonePicks .tone-opt').forEach(function (b) {
+      var t = Number(b.getAttribute('data-tone')) || 0;
+      b.style.setProperty('--c', pal.tones[t] || pal.accent || pal.main);
+      b.classList.toggle('on', t === state.pickTone);
+    });
   }
 
   async function submitCreate() {
@@ -573,8 +758,10 @@
     if (btn.disabled) return;
     btn.disabled = true; btn.textContent = '正在添加…';
     try {
+      var style = readCreateStyle();
       var d = await NY.api.post('/api/fireworks', {
-        owner: owner, name: name, wish: wish, color: state.color, unlockAt: time,
+        owner: owner, name: name, wish: wish, color: state.customColor ? 0 : state.color, unlockAt: time,
+        style: style,
         rules: {
           anon: $('#rAnon').checked,
           visibility: $('#rPublic').checked ? 'public' : 'owner',
@@ -585,7 +772,7 @@
       state.fw = d.firework; state.id = d.firework.id; state.unlocked = false;
       try { history.replaceState(null, '', location.pathname + '?fw=' + encodeURIComponent(state.id)); } catch (e) { }
       $('#shareLink').value = shareUrl(state.id);
-      $('#shareHint').textContent = '绽放时间：' + NY.fmtShort(state.fw.unlockAt) + ' · 规则：' +
+      $('#shareHint').textContent = '绽放时间：' + NY.fmtShort(state.fw.unlockAt) + ' · ' + styleSummary(style) + ' · 规则：' +
         ($('#rAnon').checked ? '可匿名充能' : '需署名充能') + ' · ' +
         ($('#rPublic').checked ? '绽放后所有拿到链接的人都能看' : '绽放后仅点火者可见') +
         ($('#rHide').checked ? ' · 绽放前隐藏充能者名字' : '');
@@ -606,8 +793,9 @@
     var f = state.fw; if (!f) return;
     $('#chargeTitle').textContent = '为「' + f.name + '」充能';
     $('#chargeSub').textContent = '选一颗火花落在这朵烟花旁边，再写一句祝福。它已经有 ' + f.total + ' 颗火花了。祝福会封存到绽放那天。';
-    state.pick = 'star';
+    state.pick = 'star'; state.pickTone = 0;
     NY.$all('#picks .pick').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === 'star'); });
+    renderTonePicks();
     var nameEl = $('#aName');
     if (!nameEl.value) nameEl.value = lastOwner();
     $('#aName').disabled = false;
@@ -635,7 +823,7 @@
     try {
       if (!anon) saveOwner(name);
       var d = await NY.api.post('/api/fireworks/charge', {
-        id: state.id, type: state.pick, name: anon ? '' : name, anon: anon, text: text
+        id: state.id, type: state.pick, tone: state.pickTone, name: anon ? '' : name, anon: anon, text: text
       });
       closeLayers();
       if (d.firework) applyFw(d.firework, { launch: true });
@@ -651,8 +839,34 @@
   // ---------- 我的烟花管理 ----------
   function renderAdmin() {
     var f = state.fw; if (!f) return;
+    var st = f.style || {};
     $('#adminLockTime').textContent = '绽放时间：' + NY.fmtShort(f.unlockAt) + '（已锁定，不能修改）';
-    $('#adStats').textContent = f.total + ' 条充能祝福 · ' + f.lockedCount + ' 条未解锁';
+    $('#adStats').textContent = f.total + ' 条充能祝福 · ' + f.lockedCount + ' 条未解锁 · ' + shapeName(st.shape) + ' · ' + fmtX(st.scale) + ' · 密度 ' + fmtX(st.density);
+    state.adColor = f.color | 0;
+    state.adCustom = !!(st.tint || st.tint2);
+    state.adShape = st.shape || 'mixed';
+    state.adAccentMode = st.accent ? 'custom' : 'auto';
+    $('#adName').value = f.name || '';
+    $('#adWish').value = f.wish || '';
+    renderAdminColors();
+    $('#adTint').value = st.tint || '#ffd684';
+    $('#adTint2').value = st.tint2 || '#ff9e5c';
+    $('#adShapes').innerHTML = shapeButtons(state.adShape);
+    $('#adScale').value = st.scale != null ? st.scale : 1;
+    $('#adDensity').value = st.density != null ? st.density : 1;
+    $('#adPace').value = st.pace != null ? st.pace : 4.2;
+    $('#adScaleVal').textContent = fmtX($('#adScale').value);
+    $('#adDensityVal').textContent = fmtX($('#adDensity').value);
+    $('#adPaceVal').textContent = fmtPace($('#adPace').value);
+    $('#adSparkle').checked = st.sparkle !== false;
+    $('#adUseAccent').checked = state.adAccentMode === 'custom';
+    $('#adAccentBox').hidden = state.adAccentMode !== 'custom';
+    $('#adAccent').value = st.accent || '#f7d590';
+    var rules = f.rules || {};
+    $('#adAnon').checked = rules.anon !== false;
+    $('#adPublic').checked = rules.visibility !== 'owner';
+    $('#adHide').checked = !!rules.hideNames;
+
     var cs = f.charges || [];
     var list = $('#adminList');
     if (!cs.length) { list.innerHTML = '<p class="reveal-empty" style="margin:0">还没有人充能，把链接发给朋友吧。</p>'; return; }
@@ -667,6 +881,45 @@
     }).join('');
   }
 
+  async function saveAdmin() {
+    var f = state.fw; if (!f) return;
+    var btn = $('#adSave'); if (btn.disabled) return;
+    var name = $('#adName').value.trim(), wish = $('#adWish').value.trim();
+    if (!name) { NY.toast('烟花名字不能是空的', 'err'); return; }
+    if (name.length > 16) { NY.toast('烟花名字最多 16 个字', 'err'); return; }
+    if (!wish) { NY.toast('愿望不能是空的', 'err'); return; }
+    if (wish.length > 200) { NY.toast('愿望最多 200 个字', 'err'); return; }
+    var style = {
+      shape: state.adShape,
+      scale: Number($('#adScale').value) || 1,
+      density: Number($('#adDensity').value) || 1,
+      sparkle: $('#adSparkle').checked,
+      pace: Number($('#adPace').value) || 4.2,
+      tint: state.adCustom ? $('#adTint').value : '',
+      tint2: state.adCustom ? $('#adTint2').value : '',
+      accent: state.adAccentMode === 'custom' ? $('#adAccent').value : ''
+    };
+    btn.disabled = true; btn.textContent = '正在保存…';
+    try {
+      var r = await NY.api.post('/api/fireworks/update', {
+        id: state.id, name: name, wish: wish, style: style,
+        rules: {
+          anon: $('#adAnon').checked,
+          visibility: $('#adPublic').checked ? 'public' : 'owner',
+          hideNames: $('#adHide').checked
+        }
+      });
+      if (r.firework) applyFw(r.firework);
+      renderAdmin();
+      NY.toast('烟花已更新，改完马上生效 ✨', 'ok');
+      fw.launch(0.5, 0.3, state.fw.color | 0, null, state.fw.style);
+    } catch (e) {
+      NY.toast(e.message || '保存失败', 'err');
+    } finally {
+      btn.disabled = false; btn.textContent = '保存修改';
+    }
+  }
+
   function openAdmin() {
     if (!state.fw || !state.fw.mine) { NY.toast('只有添加这朵烟花的设备可以管理它', 'err'); return; }
     renderAdmin();
@@ -678,6 +931,11 @@
     var t = e.target; if (!t || !t.closest) return;
 
     if (t.closest('#cSubmit')) { submitCreate(); return; }
+    if (t.closest('#cPreview')) {
+      fw.launch(0.5, 0.24, state.customColor ? 0 : state.color, null, readCreateStyle());
+      return;
+    }
+    if (t.closest('#adSave')) { saveAdmin(); return; }
     if (t.closest('#goFw')) {
       applyFw(state.fw, { launch: true }); window.scrollTo(0, 0);
       if (state.unlocked) launchBloom();
@@ -701,10 +959,45 @@
     var rv = t.closest('[data-rv]');
     if (rv) { openReveal(); return; }
 
-    var col = t.closest('[data-color]');
+    var acol = t.closest('#adColors [data-color]');
+    if (acol) {
+      var av = acol.getAttribute('data-color');
+      if (av === 'custom') state.adCustom = true;
+      else { state.adColor = Number(av) || 0; state.adCustom = false; }
+      renderAdminColors();
+      return;
+    }
+    var col = t.closest('#cColors [data-color]');
     if (col) {
-      state.color = Number(col.getAttribute('data-color')) || 0;
-      NY.$all('#cColors .opt').forEach(function (b) { b.classList.toggle('on', b === col); });
+      var cv = col.getAttribute('data-color');
+      if (cv === 'custom') state.customColor = true;
+      else { state.color = Number(cv) || 0; state.customColor = false; }
+      renderColors();
+      return;
+    }
+    var sh = t.closest('#cShapes [data-shape]');
+    if (sh) {
+      state.shape = sh.getAttribute('data-shape') || 'mixed';
+      NY.$all('#cShapes .opt').forEach(function (b) { b.classList.toggle('on', b === sh); });
+      return;
+    }
+    var ash = t.closest('#adShapes [data-shape]');
+    if (ash) {
+      state.adShape = ash.getAttribute('data-shape') || 'mixed';
+      NY.$all('#adShapes .opt').forEach(function (b) { b.classList.toggle('on', b === ash); });
+      return;
+    }
+    var am = t.closest('#cAccentMode [data-accent]');
+    if (am) {
+      state.accentMode = am.getAttribute('data-accent') === 'custom' ? 'custom' : 'auto';
+      NY.$all('#cAccentMode .opt').forEach(function (b) { b.classList.toggle('on', b === am); });
+      $('#cAccentBox').hidden = state.accentMode !== 'custom';
+      return;
+    }
+    var tp = t.closest('#tonePicks .tone-opt');
+    if (tp) {
+      state.pickTone = Number(tp.getAttribute('data-tone')) || 0;
+      NY.$all('#tonePicks .tone-opt').forEach(function (b) { b.classList.toggle('on', b === tp); });
       return;
     }
     var pk = t.closest('#picks .pick');
@@ -764,6 +1057,17 @@
     $('#aErr').textContent = '';
   });
   $('#aName').addEventListener('input', function () { $('#aErr').textContent = ''; });
+  $('#cScale').addEventListener('input', function () { $('#cScaleVal').textContent = fmtX(this.value); });
+  $('#cDensity').addEventListener('input', function () { $('#cDensityVal').textContent = fmtX(this.value); });
+  $('#cPace').addEventListener('input', function () { $('#cPaceVal').textContent = fmtPace(this.value); });
+  $('#adScale').addEventListener('input', function () { $('#adScaleVal').textContent = fmtX(this.value); });
+  $('#adDensity').addEventListener('input', function () { $('#adDensityVal').textContent = fmtX(this.value); });
+  $('#adPace').addEventListener('input', function () { $('#adPaceVal').textContent = fmtPace(this.value); });
+  $('#adUseCustom').addEventListener('change', function () { state.adCustom = this.checked; renderAdminColors(); });
+  $('#adUseAccent').addEventListener('change', function () {
+    state.adAccentMode = this.checked ? 'custom' : 'auto';
+    $('#adAccentBox').hidden = !this.checked;
+  });
   $('#cWish').addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submitCreate(); }
   });
@@ -774,7 +1078,8 @@
   // 每秒倒计时 + 已绽放时自动绽放（每 4 秒一次）
   setInterval(function () {
     tickCountdown();
-    if (state.unlocked && !state.revealing && !document.hidden && Date.now() - state.lastLaunch > 4200) launchBloom();
+    var pace = state.fw && state.fw.style && Number(state.fw.style.pace);
+    if (state.unlocked && !state.revealing && !document.hidden && Date.now() - state.lastLaunch > (isFinite(pace) && pace >= 2.5 ? pace * 1000 : 4200)) launchBloom();
   }, 1000);
 
   // 定时同步新的充能（弹层打开时暂停）
@@ -786,6 +1091,7 @@
 
   // ---------- 启动 ----------
   renderColors();
+  $('#cShapes').innerHTML = shapeButtons(state.shape);
   var saved = lastOwner();
   if (saved) $('#cOwner').value = saved;
 
