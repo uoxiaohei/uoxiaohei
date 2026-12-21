@@ -1,133 +1,102 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<script src="./api-bundle.js"></script>
-<script src="./api-shim.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>圣诞祝福 · 统计</title>
+<title>站长后台 · uoxiaohei 跨年小站</title>
+<meta name="robots" content="noindex,nofollow">
+<script src="api-bundle.js"></script>
+<script src="api-shim.js"></script>
+<link rel="stylesheet" href="ui.css">
 <style>
-  :root{
-    --bg:#0b1020; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
-    --txt:#eaf2ff; --sub:#9fb0cc; --gold:#f6d38a; --red:#ff7a7a;
-  }
-  *{box-sizing:border-box}
-  body{
-    margin:0; min-height:100vh; background:
-      radial-gradient(1200px 600px at 20% -10%, #1a2b52 0%, transparent 60%),
-      radial-gradient(900px 500px at 100% 10%, #123 0%, transparent 50%),
-      var(--bg);
-    color:var(--txt);
-    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
-    padding:28px 18px 60px;
-  }
-  .wrap{max-width:980px;margin:0 auto}
-  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
-  h1{font-size:22px;margin:0;letter-spacing:1px}
-  h1 span{color:var(--gold)}
-  .stats{display:flex;gap:10px;flex-wrap:wrap}
-  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:110px;
-    backdrop-filter:blur(8px) saturate(150%);
-    -webkit-backdrop-filter:blur(8px) saturate(150%);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 20px -12px rgba(0,0,0,.8);}
-  .stat{position:relative;overflow:hidden}
-  .stat::before{
-    content:"";position:absolute;left:8%;right:8%;top:0;height:45%;
-    border-radius:0 0 50% 50%;
-    background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 72%);
-    pointer-events:none;
-  }
-  .stat b{display:block;font-size:22px;color:var(--gold);position:relative;z-index:1}
-  .stat small{color:var(--sub);font-size:12px;position:relative;z-index:1}
-  section{margin-top:22px}
-  h2{font-size:15px;color:var(--sub);font-weight:600;margin:0 0 10px;letter-spacing:1px}
-  .list{display:flex;flex-direction:column;gap:8px}
-  .item{position:relative;
-    background:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
-    border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;
-    backdrop-filter:blur(10px) saturate(150%);
-    -webkit-backdrop-filter:blur(10px) saturate(150%);
-    box-shadow:
-      inset 0 0 0 1px rgba(255,255,255,.10),
-      inset 1.5px 1.5px 1px rgba(255,255,255,.20),
-      0 12px 28px -14px rgba(0,0,0,.85);}
-  .del{
-    flex:0 0 auto;align-self:flex-start;padding:5px 10px;border-radius:8px;
-    font-size:12px;font-family:inherit;cursor:pointer;
-    color:#ffb3b3;background:rgba(255,90,90,.1);border:1px solid rgba(255,90,90,.3);
-    transition:background .2s;
-  }
-  .del:hover{background:rgba(255,90,90,.2)}
-  .del:disabled{opacity:.45;cursor:default}
-  .idx{color:var(--gold);font-size:13px;min-width:26px;padding-top:2px}
-  .body{flex:1;min-width:0}
-  .text{font-size:15px;line-height:1.6;word-break:break-word}
-  .meta{margin-top:6px;font-size:12px;color:var(--sub);display:flex;gap:10px;flex-wrap:wrap}
-  .meta .ip{opacity:.7}
-  .empty{color:var(--sub);font-size:13px;padding:14px;border:1px dashed var(--line);border-radius:12px}
-  .hint{color:var(--sub);font-size:12px;margin-top:18px}
-  .err{color:var(--red);font-size:13px}
-  /* 后台访问门禁 */
-  .adm-lock{display:none;min-height:72vh;align-items:center;justify-content:center;padding:0 16px}
+  body{padding-bottom:50px}
+  .adm-lock{display:none;min-height:74vh;align-items:center;justify-content:center;padding:0 16px}
   body:not(.adm-ok) .adm-lock{display:flex}
-  body:not(.adm-ok) .wrap{display:none}
-  .adm-lock .box{max-width:400px;width:100%;padding:32px 26px;border-radius:22px;text-align:center;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 24px 60px -24px rgba(0,0,0,.9)}
-  .adm-lock h2{margin:0 0 12px;font-size:18px;color:var(--gold);letter-spacing:.08em}
-  .adm-lock p{margin:0 0 20px;font-size:13px;color:var(--sub);line-height:1.8}
-  .adm-lock a{display:inline-block;padding:10px 22px;border-radius:999px;text-decoration:none;color:#fff;font-size:13px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)}
+  body:not(.adm-ok) .adm-wrap{display:none}
+  .adm-lock .box{max-width:420px;width:100%;padding:34px 28px;border-radius:24px;text-align:center}
+  .adm-lock h2{margin:0 0 12px;font-size:18px;color:var(--gold2);letter-spacing:.1em}
+  .adm-lock p{margin:0 0 20px;font-size:13px;color:var(--sub);line-height:1.85}
+
+  .adm-wrap{max-width:1020px;margin:0 auto;padding:26px 20px 0}
+  .adm-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  .adm-top h1{margin:0;font-size:21px;letter-spacing:.08em}
+  .adm-top h1 span{color:var(--gold2)}
+  .adm-top .right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
+  .stat{padding:14px 16px 12px;border-radius:16px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.025));border:1px solid var(--line2)}
+  .stat b{display:block;font-size:24px;color:var(--gold2);font-variant-numeric:tabular-nums;line-height:1.2}
+  .stat small{font-size:11.5px;color:var(--sub);letter-spacing:.06em}
+
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .tabs button{padding:8px 16px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--sub);font-size:13px;cursor:pointer;transition:all .2s}
+  .tabs button:hover{color:var(--ink);border-color:var(--line)}
+  .tabs button.active{color:#231a06;font-weight:700;background:linear-gradient(135deg,var(--gold2),var(--gold));border-color:transparent}
+  .panel{padding:8px 8px 10px;border-radius:22px}
+  .items{display:flex;flex-direction:column;gap:8px;padding:10px}
+  .it{padding:13px 14px;border-radius:13px;background:linear-gradient(155deg,rgba(255,255,255,.065),rgba(255,255,255,.02));border:1px solid var(--line2);display:flex;gap:12px;align-items:flex-start}
+  .it .body{flex:1;min-width:0}
+  .it .txt{font-size:14px;line-height:1.75;color:#eef3ff;white-space:pre-wrap;word-break:break-word}
+  .it .meta{margin-top:6px;font-size:11.5px;color:var(--dim);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .it .del{flex:0 0 auto;padding:5px 11px;border-radius:999px;font-size:11.5px;cursor:pointer;color:#ffb3b3;background:rgba(255,90,90,.09);border:1px solid rgba(255,90,90,.28);transition:background .2s}
+  .it .del:hover{background:rgba(255,90,90,.2)}
+  .it .del:disabled{opacity:.45;cursor:default}
+  .it .idx{font-size:12px;color:var(--gold2);min-width:22px;padding-top:3px;font-variant-numeric:tabular-nums}
+  .empty{margin:10px}
+  .adm-hint{margin-top:14px;font-size:12px;color:var(--dim);line-height:1.8}
+  @media (max-width:760px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .adm-wrap{padding:18px 14px 0}
+  }
 </style>
 </head>
 <body>
-<div class="adm-lock" id="admLock">
-  <div class="box">
+<div class="adm-lock">
+  <div class="box glass">
     <h2>🔒 后台已锁定</h2>
-    <p>本页面需要从首页入口完成验证后才能进入。</p>
-    <a href="./">← 返回首页</a>
+    <p>需要从首页的登录框输入入口口令并完成二次验证后才能进入。</p>
+    <a class="btn ghost" href="./">← 返回首页</a>
   </div>
 </div>
-<div class="wrap">
-  <header>
-    <h1>🎄 圣诞祝福 <span>统计</span></h1>
-    <div class="stats">
-      <div class="stat"><b id="wishCount">0</b><small>流星许愿</small></div>
-      <div class="stat"><b id="replyCount">0</b><small>回赠祝福</small></div>
-      <div class="stat"><b id="visitCount">0</b><small>独立访客</small></div>
+
+<div class="adm-wrap">
+  <div class="adm-top">
+    <h1>跨年小站 <span>站长后台</span></h1>
+    <div class="right">
+      <span class="chip" id="mailChip">发信方式：—</span>
+      <span class="chip gold" id="updChip">加载中…</span>
+      <button class="btn ghost sm" type="button" id="admRefresh">刷新</button>
+      <a class="btn ghost sm" href="./">回首页</a>
     </div>
-  </header>
+  </div>
 
-  <section id="treeSection">
-    <h2>🎄 口令圣诞树</h2>
-    <div class="list" id="treeList"></div>
+  <div class="stats">
+    <div class="stat"><b id="sUsers">0</b><small>注册用户</small></div>
+    <div class="stat"><b id="sFw">0</b><small>跨年烟花</small></div>
+    <div class="stat"><b id="sCharges">0</b><small>充能祝福</small></div>
+    <div class="stat"><b id="sLetters">0</b><small>时光信件</small></div>
+    <div class="stat"><b id="sVisits">0</b><small>独立访客</small></div>
+  </div>
+
+  <div class="tabs" id="admTabs">
+    <button type="button" data-tab="overview" class="active">总览</button>
+    <button type="button" data-tab="fireworks">🎆 跨年烟花</button>
+    <button type="button" data-tab="letters">✉️ 时光信件</button>
+    <button type="button" data-tab="users">👤 注册用户</button>
+    <button type="button" data-tab="visits">👀 来访记录</button>
+  </div>
+
+  <section class="glass panel" id="admPanel">
+    <div class="empty">正在读取后台数据…</div>
   </section>
-
-  <section>
-    <h2>✨ 许愿</h2>
-    <div class="list" id="wishList"></div>
-  </section>
-
-  <section>
-    <h2>💌 回赠</h2>
-    <div class="list" id="replyList"></div>
-  </section>
-
-  <section>
-    <h2>👀 来访用户（仅你可见）</h2>
-    <div class="list" id="visitList"></div>
-  </section>
-
-  <p class="hint" id="hint">每 5 秒自动刷新</p>
+  <p class="adm-hint" id="admHint">每 10 秒自动刷新 · 所有删除都会立即从线上移除</p>
 </div>
 
+<script src="ui.js"></script>
 <script>
-(function(){
-  var wishList = document.getElementById('wishList');
-  var replyList = document.getElementById('replyList');
-  var visitList = document.getElementById('visitList');
-  var wishCount = document.getElementById('wishCount');
-  var replyCount = document.getElementById('replyCount');
-  var visitCount = document.getElementById('visitCount');
-  var hint = document.getElementById('hint');
-  var KEY = (function(){
+(function () {
+  'use strict';
+  var NY = window.NY, $ = NY.$, esc = NY.esc;
+  var KEY = (function () {
     try {
       var o = JSON.parse(sessionStorage.getItem('xmas_adm') || 'null');
       if (!o || !o.k || !o.t) return '';
@@ -136,191 +105,191 @@
     } catch (e) { return ''; }
   })();
   if (!KEY) return;
-  window.__admKey = KEY;
   document.body.classList.add('adm-ok');
-  try { history.replaceState(null, '', location.pathname); } catch (e) {}
-  function admLost(){ try { sessionStorage.removeItem('xmas_adm'); } catch(e){} location.reload(); }
+  try { history.replaceState(null, '', location.pathname); } catch (e) { }
 
+  var DATA = null, tab = 'overview', loading = false;
+  var PAGE_NAMES = { home: '首页', fireworks: '跨年烟花', letters: '时光信箱' };
 
-  function esc(s){
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  function lost() {
+    try { sessionStorage.removeItem('xmas_adm'); } catch (e) { }
+    location.reload();
+  }
+
+  function fmt(t) { return NY.fmtShort(t) || '—'; }
+
+  function itemHtml(idx, bodyHtml, kind, id, extraMeta) {
+    return '<div class="it">' +
+      (idx != null ? '<div class="idx">' + idx + '</div>' : '') +
+      '<div class="body">' + bodyHtml +
+        '<div class="meta">' + (extraMeta || '') + '</div>' +
+      '</div>' +
+      '<button class="del" type="button" data-kind="' + kind + '" data-id="' + esc(id) + '">删除</button>' +
+    '</div>';
+  }
+
+  function renderOverview() {
+    var d = DATA, st = d.stats;
+    var recent = [];
+    (d.fireworks || []).forEach(function (f) {
+      recent.push({ t: f.createdAt, tag: '烟花愿望', text: f.name + '：' + (f.wish || ''), who: '跨年烟花' });
+      (f.charges || []).forEach(function (c) {
+        recent.push({ t: c.createdAt, tag: '充能祝福', text: c.text, who: c.name + ' 为 ' + f.name + ' 充能' });
+      });
     });
-  }
-
-  function render(list, target, type){
-    if (!list || !list.length){
-      target.innerHTML = '<div class="empty">还没有内容</div>';
-      return;
-    }
-    var items = list.slice().reverse();
-    target.innerHTML = items.map(function(it, i){
-      var meta = '<span>' + esc(it.time || '') + '</span>';
-      if (it.name) meta += '<span>来自 ' + esc(it.name) + '</span>';
-      if (it.ip) meta += '<span class="ip">' + esc(it.ip) + '</span>';
-      return '<div class="item"><div class="idx">' + (items.length - i) + '</div>' +
-             '<div class="body"><div class="text">' + esc(it.text) + '</div>' +
-             '<div class="meta">' + meta + '</div></div>' +
-             '<button class="del" data-type="' + type + '" data-id="' + esc(it.id || '') + '">删除</button>' +
-             '</div>';
-    }).join('');
-  }
-
-  function renderVisits(list, target){
-    if (!list || !list.length){
-      target.innerHTML = '<div class="empty">还没有访客</div>';
-      return;
-    }
-    var items = list.slice().reverse().slice(0, 100);
-    var names = { wall: '祝福墙', tree: '圣诞树', home: '首页' };
-    target.innerHTML = items.map(function(v){
-      var pageName = names[v.page] || '首页';
-      return '<div class="item"><div class="idx">👤</div>' +
-        '<div class="body"><div class="text" style="font-size:13px">' + esc(v.ip || '') + '</div>' +
-        '<div class="meta"><span>' + esc(v.time || '') + '</span><span>' + esc(pageName) + '</span></div></div></div>';
-    }).join('');
-  }
-
-  function loadVisits(){
-    if (!KEY) {
-      visitList.innerHTML = '<div class="empty">缺少口令，无法查看访客</div>';
-      return;
-    }
-    fetch('/api/visits?key=' + encodeURIComponent(KEY), { cache: 'no-store' })
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        if (!d.ok) {
-          if (d.error === 'forbidden') { admLost(); return; }
-          visitList.innerHTML = '<div class="empty">无权限</div>';
-          return;
-        }
-        var list = d.visits || [];
-        var uniq = {};
-        list.forEach(function(v){ if (v.ip) { uniq[v.ip] = 1; } });
-        visitCount.textContent = Object.keys(uniq).length;
-        renderVisits(list, visitList);
-      })
-      .catch(function(){
-        visitList.innerHTML = '<div class="empty">读取失败</div>';
+    (d.letters || []).forEach(function (l) { recent.push({ t: l.createdAt, tag: '时光信件', text: l.text, who: l.nickname || l.email }); });
+    recent.sort(function (a, b) { return (NY.parseBj(b.t) || 0) - (NY.parseBj(a.t) || 0); });
+    var html = '<div class="items">';
+    html += '<div class="notice">跨年烟花 <b>' + st.fireworks + '</b> 朵、充能祝福 <b>' + st.charges + '</b> 条（跨年前仅后台可见正文）；未开启的时光信件有 <b>' + st.sealedLetters + '</b> 封（后台可直接查看正文）。</div>';
+    if (!recent.length) {
+      html += '<div class="empty">还没有任何内容，等第一位访客来写下第一句话。</div>';
+    } else {
+      recent.slice(0, 15).forEach(function (r) {
+        html += '<div class="it"><div class="body">' +
+          '<div class="txt">' + esc(r.text) + '</div>' +
+          '<div class="meta"><span class="chip gold">' + esc(r.tag) + '</span><span>' + esc(r.who || '匿名') + '</span><span>·</span><span>' + esc(fmt(r.t)) + '</span></div>' +
+          '</div></div>';
       });
+    }
+    html += '</div>';
+    return html;
   }
 
-  function load(){
-    fetch('/api/records', { cache: 'no-store' })
-      .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function(data){
-        var wishes = data.wishes || [];
-        var replies = data.replies || [];
-        wishCount.textContent = wishes.length;
-        replyCount.textContent = replies.length;
-        render(wishes, wishList, 'wish');
-        render(replies, replyList, 'reply');
-        hint.textContent = '每 5 秒自动刷新 · 最后更新 ' + new Date().toLocaleTimeString();
-      })
-      .catch(function(e){
-        hint.textContent = '读取失败：' + e.message;
-      });
-    loadVisits();
+  function renderFireworks() {
+    var list = (DATA.fireworks || []).slice().reverse();
+    if (!list.length) return '<div class="empty">还没有人点亮跨年烟花。</div>';
+    return '<div class="items">' + list.map(function (f, i) {
+      var cs = f.charges || [];
+      var meta = '<span class="chip ' + (DATA.unlocked ? 'mint' : 'gold') + '">' + (DATA.unlocked ? '已绽放' : '封存中') + '</span>' +
+        '<span>' + esc(f.name || '匿名') + '</span><span>·</span><span>' + esc(fmt(f.createdAt)) + '</span>' +
+        '<span>·</span><span>能量 ' + cs.length + '</span>';
+      var chargesHtml = cs.length ? '<div style="margin-top:10px;display:flex;flex-direction:column;gap:7px">' + cs.map(function (c) {
+        return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid var(--line2)">' +
+          '<div style="flex:1;min-width:0"><div style="font-size:13px;line-height:1.65;color:#e6edff;word-break:break-word">' + esc(c.text) + '</div>' +
+          '<div style="margin-top:4px;font-size:11.5px;color:var(--dim)">—— ' + esc(c.name) + ' · ' + esc(fmt(c.createdAt)) + '</div></div>' +
+          '<button class="del" type="button" data-kind="charge" data-id="' + esc(c.id) + '">删</button></div>';
+      }).join('') + '</div>' : '';
+      return '<div class="it">' +
+        '<div class="idx">' + (list.length - i) + '</div>' +
+        '<div class="body">' +
+          '<div class="txt">' + esc(f.wish || '') + '</div>' +
+          '<div class="meta">' + meta + '</div>' + chargesHtml +
+        '</div>' +
+        '<button class="del" type="button" data-kind="firework" data-id="' + esc(f.id) + '" data-confirm="删除这朵跨年烟花？它收到的 ' + cs.length + ' 条充能祝福也会一起删除。">删除</button>' +
+      '</div>';
+    }).join('') + '</div>';
   }
 
-  // 删除记录
-  document.addEventListener('click', function(e){
-    var btn = e.target.closest ? e.target.closest('.del') : null;
-    if (!btn) return;
-    if (!confirm('确定删除这条记录？删除后访客也看不到。')) return;
-    btn.disabled = true;
-    fetch('/api/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: btn.getAttribute('data-type'), id: btn.getAttribute('data-id'), key: KEY })
-    })
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        if (d.ok) { load(); }
-        else if (d.error === 'forbidden') { admLost(); }
-        else { btn.disabled = false; alert('删除失败'); }
-      })
-      .catch(function(){ btn.disabled = false; alert('删除失败'); });
+  function renderLetters() {
+    var list = (DATA.letters || []).slice().sort(function (a, b) { return (NY.parseBj(b.createdAt) || 0) - (NY.parseBj(a.createdAt) || 0); });
+    if (!list.length) return '<div class="empty">还没有人写信。</div>';
+    return '<div class="items">' + list.map(function (l, i) {
+      var st = l.opened ? '<span class="chip mint">已开启</span>' : '<span class="chip gold">未开启 · 后台可见正文</span>';
+      var meta = st +
+        '<span>' + esc(l.nickname || '') + '</span>' +
+        (l.email ? '<span>·</span><span>' + esc(l.email) + '</span>' : '') +
+        '<span>·</span><span>写于 ' + esc(fmt(l.createdAt)) + '</span>' +
+        '<span>·</span><span>开启于 ' + esc(fmt(l.openAt)) + '</span>';
+      return itemHtml(null, '<div class="txt">' + esc(l.text) + '</div>', 'letter', l.id, meta);
+    }).join('') + '</div>';
+  }
+
+  function renderUsers() {
+    var list = (DATA.users || []).slice().sort(function (a, b) { return (NY.parseBJ(b.createdAt) || 0) - (NY.parseBJ(a.createdAt) || 0); });
+    if (!list.length) return '<div class="empty">还没有人注册。</div>';
+    return '<div class="items">' + list.map(function (u) {
+      var meta = '<span>注册于 ' + esc(fmt(u.createdAt)) + '</span>' +
+        (u.lastLoginAt ? '<span>·</span><span>最近登录 ' + esc(fmt(u.lastLoginAt)) + '</span>' : '');
+      return '<div class="it"><div class="body">' +
+        '<div class="txt"><b>' + esc(u.nickname || '—') + '</b> <span style="color:var(--sub);font-size:13px">' + esc(u.email || '') + '</span></div>' +
+        '<div class="meta">' + meta + '</div>' +
+        '</div>' +
+        '<button class="del" type="button" data-kind="user" data-id="' + esc(u.id) + '" data-confirm="删除这个账号及其登录会话？TA 写的时光信件需要到时光信件分类里删除。">删除</button>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  function renderVisits() {
+    var list = (DATA.visits || []).slice().reverse().slice(0, 120);
+    if (!list.length) return '<div class="empty">还没有来访记录。</div>';
+    return '<div class="items">' + list.map(function (v, i) {
+      var meta = '<span class="chip">' + esc(PAGE_NAMES[v.page] || v.page || '首页') + '</span>' +
+        '<span>' + esc(fmt(v.time)) + '</span>' +
+        (v.ua ? '<span style="opacity:.65;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(v.ua) + '</span>' : '');
+      return itemHtml(list.length - i, '<div class="txt" style="font-size:13px">访客 ' + esc(v.ip || '—') + '</div>', 'visit', v.id || '', meta);
+    }).join('') + '</div>';
+  }
+
+  function render() {
+    if (!DATA) return;
+    var st = DATA.stats;
+    $('#sUsers').textContent = st.users;
+    $('#sFw').textContent = st.fireworks;
+    $('#sCharges').textContent = st.charges;
+    $('#sLetters').textContent = st.letters;
+    $('#sVisits').textContent = st.uniqueVisitors;
+    $('#mailChip').textContent = DATA.mailProvider === 'dev' ? '发信方式：开发模式（验证码直接显示）' : ('发信方式：' + DATA.mailProvider);
+    $('#mailChip').className = 'chip ' + (DATA.mailProvider === 'dev' ? 'gold' : 'mint');
+    var html = '';
+    if (tab === 'overview') html = renderOverview();
+    else if (tab === 'fireworks') html = renderFireworks();
+    else if (tab === 'letters') html = renderLetters();
+    else if (tab === 'users') html = renderUsers();
+    else if (tab === 'visits') html = renderVisits();
+    $('#admPanel').innerHTML = html;
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    try {
+      var d = await NY.api.get('/api/admin/overview?key=' + encodeURIComponent(KEY));
+      DATA = d;
+      render();
+      $('#updChip').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    } catch (e) {
+      if (e.status === 403) { lost(); return; }
+      $('#updChip').textContent = '读取失败';
+      $('#admPanel').innerHTML = '<div class="empty">读取失败：' + esc(e.message || '') + '</div>';
+    } finally {
+      loading = false;
+    }
+  }
+
+  document.addEventListener('click', async function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var tb = t.closest('#admTabs button');
+    if (tb) {
+      tab = tb.getAttribute('data-tab');
+      NY.$all('#admTabs button').forEach(function (b) { b.classList.toggle('active', b === tb); });
+      render();
+      return;
+    }
+    if (t.closest('#admRefresh')) { load(); return; }
+    var btn = t.closest('.del[data-kind]');
+    if (btn) {
+      var kind = btn.getAttribute('data-kind');
+      var id = btn.getAttribute('data-id');
+      if (!id) { NY.toast('这条记录缺少 id，无法删除', 'err'); return; }
+      var msg = btn.getAttribute('data-confirm') || '确定删除这条记录吗？删除后线上会立即消失。';
+      if (!confirm(msg)) return;
+      btn.disabled = true;
+      try {
+        await NY.api.post('/api/admin/delete', { key: KEY, kind: kind, id: id });
+        NY.toast('已删除', 'ok');
+        load();
+      } catch (err) {
+        btn.disabled = false;
+        if (err.status === 403) { lost(); return; }
+        NY.toast(err.message || '删除失败', 'err');
+      }
+    }
   });
 
   load();
-  setInterval(load, 5000);
+  setInterval(function () { if (!document.hidden) load(); }, 10000);
 })();
-  /* ============ 口令圣诞树管理 ============ */
-  var KEYV = window.__admKey || '';
-  function esc(s){
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch){
-      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
-    });
-  }
-
-  async function loadTrees(){
-    var box = document.getElementById('treeList');
-    if (!box || !KEYV) return;
-    box.innerHTML = '<div class="empty">加载中…</div>';
-
-    var j = null;
-    try {
-      j = await fetch('/api/xmas/admin?key=' + encodeURIComponent(KEYV)).then(function(r){ return r.json(); });
-    } catch (e) {
-      box.innerHTML = '<div class="empty">' + (e && e.message ? e.message : e) + '</div>';
-      return;
-    }
-
-    if (!j || !j.ok) {
-      if (j && j.error === 'forbidden') { admLost(); return; }
-      box.innerHTML = '<div class="empty">无法读取圣诞树数据</div>';
-      return;
-    }
-    if (!j.trees || !j.trees.length) {
-      box.innerHTML = '<div class="empty">还没有人创建圣诞树</div>';
-      return;
-    }
-
-    box.innerHTML = j.trees.map(function(t){
-      var list = (j.ornaments || []).filter(function(o){ return o.treeId === t.id; });
-      var inner = list.map(function(o){
-        var status = o.unlocked ? '已解锁' : '未解锁 · 后台可见';
-        return '<div class="item" style="display:block;margin-top:8px">' +
-          '<div><b>' + esc(o.anon ? '匿名' : (o.name || '—')) + '</b>' +
-          '<span class="meta"> ' + esc(o.createdAt || '') + ' · ' + status + '</span></div>' +
-          '<div class="text" style="font-size:14px;margin-top:5px;white-space:pre-wrap;line-height:1.7">' +
-            esc(o.text || '（这条留言没有写正文）') + '</div>' +
-          '<div class="meta" style="margin-top:6px">' +
-            (o.ip ? '<span class="ip">' + esc(o.ip) + '</span>' : '') +
-            '<button class="del" data-del="' + esc(o.id) + '" data-token="' + esc(t.token) + '">删除</button>' +
-          '</div>' +
-        '</div>';
-      }).join('');
-
-      return '<div class="item" style="display:block" data-token="' + esc(t.token) + '">' +
-        '<div><b>' + esc(t.treeName) + '</b>' +
-        '<span class="meta">树主 ' + esc(t.owner) + ' · 解锁 ' + esc(t.unlockAt) + ' · ' + list.length + ' 枚挂件</span></div>' +
-        '<div class="meta" style="margin-top:8px">' +
-          '<a href="tree?t=' + esc(t.token) + '" target="_blank">打开这棵树</a>' +
-        '</div>' + inner +
-      '</div>';
-    }).join('');
-  }
-
-  document.addEventListener('click', async function(e){
-    var d = e.target.dataset || {};
-    if (d.del && KEYV) {
-      if (!confirm('删除这条留言？')) return;
-      var r = await fetch('/api/xmas/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: d.token, key: KEYV, id: d.del })
-      }).then(function(x){ return x.json(); }).catch(function(){ return {}; });
-      if (r && r.ok) loadTrees();
-      else if (r && r.error === 'forbidden') admLost();
-    }
-    if (d.unlock) {
-      return;
-    }
-  });
-
-  if (KEYV) loadTrees();
 </script>
 </body>
 </html>
