@@ -1,13 +1,13 @@
 /**
- * GitHub Pages 版 API 接管脚本（经典脚本，必须在页面脚本之前加载）。
- * 把 /api/* 的 fetch / sendBeacon 转到 api-bundle.js 里的浏览器端 API 核心。
+ * GitHub Pages / 本地静态版 API 接管脚本（经典脚本，必须在页面脚本之前加载）。
+ * 只接管同源 /api/* 的 fetch / sendBeacon 到 api-bundle.js 里的浏览器端 API 核心；
+ * 第三方地址（例如发信服务 api.emailjs.com/api/...）不拦截，避免递归。
  */
 (function () {
   var nativeFetch = window.fetch.bind(window);
 
   function isApiUrl(input) {
     if (typeof input !== 'string') return false;
-    if (input.indexOf('/api/') === 0) return true;
     try {
       var u = new URL(String(input), location.href);
       return u.origin === location.origin && u.pathname.indexOf('/api/') === 0;
@@ -36,5 +36,5 @@
     };
   }
 
-  window.__XMAS_CLOUD_SHIM__ = true;
+  window.__NY_CLOUD_SHIM__ = true;
 })();
