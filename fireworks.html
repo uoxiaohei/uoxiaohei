@@ -109,7 +109,7 @@
   .m-nick{margin:0 0 4px;font-size:14.5px;font-weight:700;letter-spacing:.08em;color:#eaf2ff}
   .m-time{margin:0 0 14px;font-size:11px;color:var(--dim)}
   .m-text{margin:0 0 16px;font-size:14.5px;line-height:1.95;color:#e8f0ff;white-space:pre-wrap;word-break:break-word}
-  .close{position:absolute;right:12px;top:12px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);background:rgba(255,255,255,.1);color:var(--sub);font-size:12px;cursor:pointer}
+  .close{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line2);background:rgba(255,255,255,.1);color:var(--sub);font-size:19px;line-height:1;cursor:pointer}
   .close:hover{color:var(--ink);background:rgba(255,255,255,.18)}
 
   /* 充能表单 */
@@ -237,13 +237,13 @@
       </div>
       <div class="form-err" id="cErr"></div>
       <div class="inline-actions" style="margin-bottom:12px">
-        <button class="btn ghost" id="cPreview" type="button">预览一下效果 ✨</button>
+        <button class="btn ghost" id="cPreview" type="button">预览一下效果</button>
       </div>
       <button class="btn primary block" id="cSubmit" type="button">添加烟花</button>
     </div>
 
     <div class="glass card" id="createdBox" hidden>
-      <p class="m-title">烟花已添加 🎆</p>
+      <p class="m-title">烟花已添加</p>
       <p class="m-sub">把专属链接发给朋友，他们打开就能为它充能、写下祝福——<b>不用口令，链接就是钥匙</b>。</p>
       <div class="copybox">
         <input id="shareLink" readonly>
@@ -308,7 +308,7 @@
 
 <!-- 火花详情 -->
 <section class="modal glass" id="detailModal" hidden>
-  <button class="close" id="detailClose" type="button" aria-label="关闭">✕</button>
+  <button class="close" id="detailClose" type="button" aria-label="关闭">×</button>
   <p class="m-nick" id="dNick">—</p>
   <p class="m-time" id="dTime"></p>
   <p class="m-text" id="dText"></p>
@@ -316,7 +316,7 @@
 
 <!-- 绽放后查看这朵烟花 -->
 <section class="modal glass reveal" id="revealModal" hidden>
-  <button class="close" id="revealClose" type="button" aria-label="关闭">✕</button>
+  <button class="close" id="revealClose" type="button" aria-label="关闭">×</button>
   <p class="m-title" id="rvTitle">烟花</p>
   <p class="m-sub" id="rvSub"></p>
   <div class="reveal-wish">
@@ -329,7 +329,7 @@
 
 <!-- 充能：往这朵烟花里放一颗火花 -->
 <section class="sheet glass" id="chargeSheet" hidden>
-  <button class="close" id="chargeClose" type="button" aria-label="关闭">✕</button>
+  <button class="close" id="chargeClose" type="button" aria-label="关闭">×</button>
   <p class="m-title" id="chargeTitle">为它充能</p>
   <p class="m-sub" id="chargeSub">选一颗火花，它会落在烟花旁边；到绽放那天，祝福一起亮出来。</p>
 
@@ -356,7 +356,7 @@
 
 <!-- 我的烟花管理 -->
 <section class="sheet glass" id="adminSheet" hidden>
-  <button class="close" id="adminClose" type="button" aria-label="关闭">✕</button>
+  <button class="close" id="adminClose" type="button" aria-label="关闭">×</button>
   <p class="m-title">我的烟花管理</p>
   <p class="m-sub" id="adminSub">只有添加这朵烟花的这台设备能管理它（不用口令）。绽放时间一经设定不能修改，其余都可以继续调。</p>
   <p class="admin-lock" id="adminLockTime">—</p>
@@ -574,7 +574,7 @@
     tickCountdown();
     if (state.unlocked) {
       fw.setIntensity(0.55);
-      if (!was && !state.first) { NY.toast('绽放时间到，祝福都亮出来了 🎆', 'ok', 3600); setTimeout(launchBloom, 380); }
+      if (!was && !state.first) { NY.toast('绽放时间到，祝福都亮出来了', 'ok', 3600); setTimeout(launchBloom, 380); }
       else if (!state.first && opts.launch) setTimeout(launchBloom, 380);
     }
     state.first = false;
@@ -688,7 +688,7 @@
       $('#cFormCard').hidden = true;
       $('#createdBox').hidden = false;
       $('#cErr').textContent = '';
-      NY.toast('烟花已添加 🎆', 'ok');
+      NY.toast('烟花已添加', 'ok');
       window.scrollTo(0, 0);
     } catch (e) {
       errEl.textContent = e.message || '添加失败，请稍后再试';
@@ -796,7 +796,7 @@
       });
       if (r.firework) applyFw(r.firework);
       renderAdmin();
-      NY.toast('烟花已更新，改完马上生效 ✨', 'ok');
+      NY.toast('烟花已更新，改完马上生效', 'ok');
       fw.launch(0.5, 0.3, 0, null, state.fw.theme);
     } catch (e) {
       NY.toast(e.message || '保存失败', 'err');
