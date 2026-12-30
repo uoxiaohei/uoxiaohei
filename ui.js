@@ -181,7 +181,7 @@
       box.innerHTML =
         '<div class="ny-modal" id="authModal" hidden>' +
           '<div class="ny-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">' +
-            '<button class="ny-close" id="authClose" type="button" aria-label="关闭">✕</button>' +
+            '<button class="ny-close" id="authClose" type="button" aria-label="关闭">×</button>' +
             '<div class="auth-tabs" id="authTabs">' +
               '<button type="button" data-mode="login" class="active">登录</button>' +
               '<button type="button" data-mode="register">注册</button>' +
